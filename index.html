@@ -66,12 +66,14 @@
         }
         * {
             -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
         }
         html, body {
-            background-color: #020617;
-            color: #f8fafc;
+            background-color: #020617 !important;
+            color: #f8fafc !important;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             font-variant-numeric: tabular-nums;
+            margin: 0;
             padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
         }
         header {
@@ -80,33 +82,80 @@
         nav.bottom-nav {
             padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
         }
-        /* High-contrast button visibility & outdoor sunlight legibility */
+        /* Guaranteed High-Contrast Button & Icon Styling (Works Offline or Online) */
         button {
             cursor: pointer;
             opacity: 1 !important;
             visibility: visible !important;
+            color: #f8fafc;
+            background-color: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 0.75rem;
+            font-family: inherit;
         }
-        button:not([class*="bg-amber-500"]):not([class*="bg-emerald-"]):not([class*="bg-sky-600"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not(.nav-btn):not(.saw-sub-btn) {
-            border-color: rgba(148, 163, 184, 0.35) !important;
+        button svg {
+            display: inline-block !important;
+            opacity: 1 !important;
+            visibility: visible !important;
+            stroke: currentColor !important;
+            stroke-width: 2.25px !important;
         }
+        /* Primary Amber Action Buttons */
+        button[class*="bg-amber-500"],
+        .filter-pill.bg-amber-500,
+        .map-filter-pill.bg-amber-500,
+        .saw-sub-btn.bg-amber-500 {
+            background-color: #f59e0b !important;
+            color: #020617 !important;
+            border-color: #fbbf24 !important;
+            font-weight: 800 !important;
+        }
+        /* Primary Emerald Action Buttons */
+        button[class*="bg-emerald-600"],
+        button[class*="bg-emerald-950"] {
+            background-color: #059669 !important;
+            color: #ffffff !important;
+            border-color: #34d399 !important;
+        }
+        /* Sky / Blue Action Buttons */
+        button[class*="bg-sky-600"] {
+            background-color: #0284c7 !important;
+            color: #ffffff !important;
+            border-color: #38bdf8 !important;
+        }
+        /* Header Buttons */
         header button {
             background-color: #1e293b !important;
-            border: 1px solid #475569 !important;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            border: 1px solid #64748b !important;
+            color: #f8fafc !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
         }
-        header button svg {
-            stroke-width: 2.25px;
+        header button[class*="text-amber-400"] {
+            color: #fbbf24 !important;
         }
+        header button[class*="text-emerald-400"] {
+            color: #34d399 !important;
+        }
+        /* Filter Pills & Sub-tabs */
         .filter-pill:not(.bg-amber-500),
-        .map-filter-pill:not(.bg-amber-500) {
+        .map-filter-pill:not(.bg-amber-500),
+        .saw-sub-btn:not(.bg-amber-500) {
             background-color: #1e293b !important;
             color: #f1f5f9 !important;
             border: 1px solid #475569 !important;
         }
-        .nav-btn {
+        /* Bottom Navigation Buttons (Keep transparent pill background, high-contrast icons/text) */
+        nav.bottom-nav button.nav-btn {
+            background-color: transparent !important;
+            border: none !important;
             color: #cbd5e1 !important;
         }
-        .nav-btn.text-amber-400 {
+        nav.bottom-nav button.nav-btn.text-amber-400 {
+            color: #fbbf24 !important;
+        }
+        nav.bottom-nav #nav-map-ring {
+            background-color: #1e293b !important;
+            border: 2px solid #f59e0b !important;
             color: #fbbf24 !important;
         }
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
