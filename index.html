@@ -5,14 +5,41 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <meta name="theme-color" content="#0f172a">
     <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="application-name" content="TimberTrack">
+    <meta name="apple-mobile-web-app-title" content="TimberTrack">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='%23f59e0b'/%3E%3Cpath d='M256 108L152 248h64l-52 84h72v72h40v-72h72l-52-84h64L256 108z' fill='%230f172a'/%3E%3C/svg%3E">
+    <link rel="manifest" id="pwa-manifest-link">
+    <script>
+        (function() {
+            const iconSvg = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f172a'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='%23f59e0b'/%3E%3Cpath d='M256 108L152 248h64l-52 84h72v72h40v-72h72l-52-84h64L256 108z' fill='%230f172a'/%3E%3C/svg%3E";
+            const manifest = {
+                name: "TimberTrack • Cupstone Margin",
+                short_name: "TimberTrack",
+                description: "Sawmill, Log Yard & Timber Stand Tracker for Cupstone Margin",
+                start_url: window.location.href.split('#')[0],
+                scope: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
+                display: "standalone",
+                orientation: "portrait",
+                background_color: "#020617",
+                theme_color: "#0f172a",
+                icons: [
+                    { src: iconSvg, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+                    { src: iconSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            document.getElementById('pwa-manifest-link').setAttribute('href', URL.createObjectURL(blob));
+        })();
+    </script>
     <title>TimberTrack • Cupstone Margin</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Lucide Icons (Primary JSDelivr + Unpkg Fallback) -->
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/lucide@latest';"></script>
     <!-- Leaflet JS & CSS for Interactive Map -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -40,7 +67,10 @@
         * {
             -webkit-tap-highlight-color: transparent;
         }
-        body {
+        html, body {
+            background-color: #020617;
+            color: #f8fafc;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             font-variant-numeric: tabular-nums;
             padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
         }
@@ -49,6 +79,35 @@
         }
         nav.bottom-nav {
             padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        }
+        /* High-contrast button visibility & outdoor sunlight legibility */
+        button {
+            cursor: pointer;
+            opacity: 1 !important;
+            visibility: visible !important;
+        }
+        button:not([class*="bg-amber-500"]):not([class*="bg-emerald-"]):not([class*="bg-sky-600"]):not([class*="bg-red-"]):not([class*="bg-rose-"]):not(.nav-btn):not(.saw-sub-btn) {
+            border-color: rgba(148, 163, 184, 0.35) !important;
+        }
+        header button {
+            background-color: #1e293b !important;
+            border: 1px solid #475569 !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+        }
+        header button svg {
+            stroke-width: 2.25px;
+        }
+        .filter-pill:not(.bg-amber-500),
+        .map-filter-pill:not(.bg-amber-500) {
+            background-color: #1e293b !important;
+            color: #f1f5f9 !important;
+            border: 1px solid #475569 !important;
+        }
+        .nav-btn {
+            color: #cbd5e1 !important;
+        }
+        .nav-btn.text-amber-400 {
+            color: #fbbf24 !important;
         }
         .leaflet-popup-content-wrapper, .leaflet-popup-tip {
             background: #0f172a !important;
