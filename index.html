@@ -1,0 +1,1553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>TimberTrack • Cupstone Margin</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Leaflet JS & CSS for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Shapefile JS (parses zipped .shp/.shx/.dbf/.prj into GeoJSON in browser) -->
+    <script src="https://unpkg.com/shpjs@latest/dist/shp.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-variant-numeric: tabular-nums;
+            padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+        }
+        header {
+            padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+        }
+        nav.bottom-nav {
+            padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: #0f172a !important;
+            color: #f8fafc !important;
+            border: 1px solid #334155;
+            border-radius: 0.875rem !important;
+        }
+        .leaflet-container {
+            font-family: 'Inter', sans-serif !important;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-amber-500 selection:text-slate-950">
+
+    <!-- Top App Bar (Pixel 9+ Safe-Area Aware) -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur-md border-b border-slate-800/90 px-4 pb-3 flex items-center justify-between gap-2 shadow-lg">
+        <div class="flex items-center space-x-2.5 shrink-0">
+            <div class="bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 p-2 rounded-xl shadow-md shadow-amber-500/15 shrink-0">
+                <i data-lucide="trees" class="w-5 h-5 stroke-[2.5]"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-1.5">
+                    <h1 class="font-extrabold text-lg tracking-tight text-white leading-none">TimberTrack</h1>
+                    <span id="sync-status-dot" title="Google Sheets Sync Status" class="hidden w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                </div>
+                <span id="sync-status-text" class="text-[11px] font-medium text-slate-400 block mt-0.5">Sawmill &amp; Timber Log</span>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2 min-w-0">
+            <div class="text-right min-w-0">
+                <span id="header-farm-badge" class="text-xs font-extrabold text-amber-400 block truncate leading-tight">Cupstone Margin</span>
+                <span id="header-sawyer-badge" class="hidden text-[11px] font-semibold text-slate-300 block truncate leading-tight"></span>
+            </div>
+            <div class="flex items-center space-x-1.5 shrink-0">
+                <button onclick="manualSyncToSheets()" id="btn-sync-now" title="Backup Now to Google Sheets" class="hidden p-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 transition rounded-xl text-emerald-400 border border-slate-700/80">
+                    <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openHelpModal()" title="Field Guide & Setup Instructions" class="p-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 transition rounded-xl text-amber-400 border border-slate-700/80">
+                    <i data-lucide="help-circle" class="w-4 h-4"></i>
+                </button>
+                <button onclick="exportData()" title="Export CSV" class="p-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 transition rounded-xl text-slate-300 border border-slate-700/80">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                </button>
+                <button onclick="openSettingsModal()" title="Farm Profile, Settings & Cloud Backup" class="p-2 bg-slate-800/90 hover:bg-slate-700 active:scale-95 transition rounded-xl text-slate-300 border border-slate-700/80">
+                    <i data-lucide="settings" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main id="app-container" class="max-w-xl mx-auto px-4 pt-4">
+        
+        <!-- VIEW 1: LOG YARD / DASHBOARD -->
+        <div id="view-yard" class="space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-extrabold tracking-tight text-white">Log Yard</h2>
+                    <p id="yard-subtitle" class="text-xs text-slate-400">Cupstone Margin timber &amp; client logs</p>
+                </div>
+                <button onclick="openAddLogForm()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold rounded-xl text-xs flex items-center space-x-1.5 shadow-md shadow-amber-500/20 transition">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[2.5]"></i>
+                    <span>Add Log</span>
+                </button>
+            </div>
+
+            <!-- Summary KPI Cards -->
+            <div class="grid grid-cols-3 gap-2.5">
+                <div class="bg-slate-900/90 border border-slate-800/90 p-3 rounded-2xl shadow-sm">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Logs</p>
+                    <p id="stat-total-logs" class="text-2xl font-extrabold text-white mt-0.5">0</p>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800/90 p-3 rounded-2xl shadow-sm">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Est. Log BF</p>
+                    <p id="stat-est-bf" class="text-2xl font-extrabold text-amber-400 mt-0.5">0</p>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800/90 p-3 rounded-2xl shadow-sm">
+                    <p class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Milled BF</p>
+                    <p id="stat-milled-bf" class="text-2xl font-extrabold text-emerald-400 mt-0.5">0</p>
+                </div>
+            </div>
+
+            <!-- Search and Filter Bar -->
+            <div class="space-y-2.5">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                    <input type="text" id="search-input" oninput="renderLogList()" placeholder="Search owner, species, stand, or ID..." 
+                        class="w-full bg-slate-900 border border-slate-800 rounded-xl pl-10 pr-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition">
+                </div>
+                
+                <!-- Status & Owner Filter Pills -->
+                <div class="flex space-x-2 overflow-x-auto no-scrollbar pb-1">
+                    <button onclick="setFilter('all')" id="filter-all" class="filter-pill px-3.5 py-2 rounded-full text-xs font-bold bg-amber-500 text-slate-950 transition shrink-0">
+                        All Logs
+                    </button>
+                    <button onclick="setFilter('unmilled')" id="filter-unmilled" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">
+                        In Yard (Unmilled)
+                    </button>
+                    <button onclick="setFilter('milled')" id="filter-milled" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">
+                        Milled
+                    </button>
+                    <button onclick="setFilter('client')" id="filter-client" class="filter-pill px-3.5 py-2 rounded-full text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800 transition shrink-0">
+                        Client / Friend Logs
+                    </button>
+                </div>
+            </div>
+
+            <!-- Log List Container -->
+            <div id="log-list" class="space-y-3"></div>
+        </div>
+
+        <!-- VIEW 2: ADD / EDIT LOG -->
+        <div id="view-add-log" class="hidden space-y-5">
+            <div class="flex items-center justify-between">
+                <h2 id="form-title" class="text-xl font-extrabold tracking-tight text-white">Log New Timber</h2>
+                <button onclick="switchView('yard')" class="text-sm font-semibold text-slate-400 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800">Cancel</button>
+            </div>
+
+            <form id="log-form" onsubmit="saveLog(event)" class="space-y-4">
+                <input type="hidden" id="edit-log-id">
+
+                <!-- Photo Capture Section -->
+                <div class="bg-slate-900 border-2 border-dashed border-slate-700 rounded-2xl p-4 text-center relative overflow-hidden">
+                    <input type="file" id="log-photo-input" accept="image/*" capture="environment" onchange="handleImageUpload(event)" class="hidden">
+                    
+                    <div id="photo-preview-container" class="hidden space-y-3">
+                        <img id="photo-preview" src="" alt="Log preview" class="w-full h-48 object-cover rounded-xl shadow-md">
+                        <div class="flex justify-center space-x-3">
+                            <button type="button" onclick="document.getElementById('log-photo-input').click()" class="px-3.5 py-2 bg-slate-800 text-xs font-bold rounded-xl text-slate-200 flex items-center space-x-1.5">
+                                <i data-lucide="camera" class="w-4 h-4"></i><span>Retake Photo</span>
+                            </button>
+                            <button type="button" onclick="clearPhoto()" class="px-3.5 py-2 bg-red-950/60 text-xs font-bold rounded-xl text-red-300 flex items-center space-x-1.5">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i><span>Remove</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="photo-placeholder" onclick="document.getElementById('log-photo-input').click()" class="py-6 cursor-pointer flex flex-col items-center justify-center space-y-2">
+                        <div class="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-amber-500">
+                            <i data-lucide="camera" class="w-6 h-6"></i>
+                        </div>
+                        <p class="text-sm font-bold text-slate-200">Tap to Take Log Photo</p>
+                        <p class="text-xs text-slate-500">Opens Pixel camera or gallery (auto-compressed)</p>
+                    </div>
+                </div>
+
+                <!-- Species & Stand Selection -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Wood Species *</label>
+                        <select id="log-species" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-3 text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1.5">Timber Stand / Source *</label>
+                        <select id="log-stand" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-3 text-sm font-semibold text-white focus:outline-none focus:border-amber-500"></select>
+                    </div>
+                </div>
+
+                <!-- Owner / Client Identification -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center space-x-1.5">
+                            <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                            <span>Log Owner / Client</span>
+                        </label>
+                        <button type="button" onclick="setLogOwnerPreset('Cupstone')" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-[11px] font-bold text-slate-300">Cupstone</button>
+                    </div>
+                    <input type="text" id="log-owner" list="owner-suggestions" value="Cupstone" required placeholder="Cupstone or Friend / Client Name..."
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                    <datalist id="owner-suggestions"></datalist>
+                </div>
+
+                <!-- Dimensions & Log Rule -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Log Dimensions &amp; Scale</span>
+                        <select id="log-rule" onchange="updateLiveBF()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-200 focus:outline-none">
+                            <option value="doyle">Doyle Rule</option>
+                            <option value="scribner">Scribner Rule</option>
+                            <option value="intl">International 1/4"</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Small-End Dia (in) *</label>
+                            <input type="number" id="log-diameter" step="0.5" min="4" max="96" required placeholder="16" oninput="updateLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-extrabold text-white text-center focus:outline-none focus:border-amber-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs text-slate-400 mb-1">Length (ft) *</label>
+                            <input type="number" id="log-length" step="0.5" min="2" max="60" required placeholder="12" oninput="updateLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-lg font-extrabold text-white text-center focus:outline-none focus:border-amber-500">
+                        </div>
+                    </div>
+
+                    <!-- Live Estimated Board Feet Display -->
+                    <div class="bg-slate-950 border border-amber-500/30 rounded-xl px-4 py-3 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs font-bold text-slate-300 block">Net Estimated Log Scale</span>
+                            <span id="live-rule-desc" class="text-[11px] text-slate-500">Doyle Scale Formula</span>
+                        </div>
+                        <div class="text-right">
+                            <span id="live-bf-output" class="text-2xl font-extrabold text-amber-400">0</span>
+                            <span class="text-xs font-bold text-amber-500/80 ml-0.5">BF</span>
+                            <span id="live-gross-bf-note" class="hidden text-[10px] text-slate-500 block">Gross: 0 BF</span>
+                        </div>
+                    </div>
+
+                    <!-- Optional GPS Pin for Log -->
+                    <div class="flex items-center justify-between bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs">
+                        <div class="flex items-center space-x-2 text-slate-400 min-w-0">
+                            <i data-lucide="map-pin" class="w-4 h-4 text-amber-400 shrink-0"></i>
+                            <span id="log-form-gps-text" class="truncate">No GPS coordinates attached</span>
+                        </div>
+                        <button type="button" onclick="captureLogFormGPS()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-amber-400 font-bold rounded-lg shrink-0">
+                            Pin GPS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Log Grade, Curves & Defect Deductions -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center space-x-1.5">
+                            <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                            <span>Log Grade, Curves &amp; Defects</span>
+                        </span>
+                        <select id="log-grade" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-200 focus:outline-none">
+                            <option value="Prime">Prime / Veneer</option>
+                            <option value="Select" selected>Select / #1</option>
+                            <option value="#2 Common">#2 Common</option>
+                            <option value="Low Grade">Low Grade / Pallet</option>
+                            <option value="Cull">Cull</option>
+                        </select>
+                    </div>
+
+                    <!-- Quick-Tap Defect / Curve Chips -->
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1.5">Tap to Flag Defects or Curves Found in Yard</label>
+                        <div id="defect-chips-container" class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="toggleDefectTag('Sweep / Curve')" data-defect="Sweep / Curve" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Sweep / Curve</button>
+                            <button type="button" onclick="toggleDefectTag('Crook')" data-defect="Crook" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Crook</button>
+                            <button type="button" onclick="toggleDefectTag('Heart Rot')" data-defect="Heart Rot" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Heart Rot</button>
+                            <button type="button" onclick="toggleDefectTag('Split / Check')" data-defect="Split / Check" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Split / Check</button>
+                            <button type="button" onclick="toggleDefectTag('Ring Shake')" data-defect="Ring Shake" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Ring Shake</button>
+                            <button type="button" onclick="toggleDefectTag('Heavy Knots')" data-defect="Heavy Knots" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Heavy Knots</button>
+                            <button type="button" onclick="toggleDefectTag('Metal / Nail Risk')" data-defect="Metal / Nail Risk" class="defect-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-950 text-slate-300 border border-slate-700 transition">Metal / Nail Risk</button>
+                        </div>
+                    </div>
+
+                    <!-- Volume Deduction Slider -->
+                    <div class="pt-1">
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="text-slate-400">Scale Defect Deduction:</span>
+                            <span id="defect-deduction-label" class="font-extrabold text-rose-400">0% (No Deduction)</span>
+                        </div>
+                        <input type="range" id="log-defect-pct" min="0" max="75" step="5" value="0" oninput="updateLiveBF()"
+                            class="w-full accent-rose-500 cursor-pointer h-2">
+                        <div class="flex justify-between text-[10px] text-slate-500 px-0.5">
+                            <span>0%</span>
+                            <span>15%</span>
+                            <span>30%</span>
+                            <span>50%</span>
+                            <span>75%</span>
+                        </div>
+                    </div>
+
+                    <!-- Yard Notes -->
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Yard Inspection Notes</label>
+                        <textarea id="log-notes" rows="2" placeholder="Describe curve direction, rot depth, or special sawing strategy..."
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"></textarea>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold py-3.5 rounded-xl shadow-lg shadow-amber-500/20 transition flex items-center justify-center space-x-2">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span>Save Log to Yard</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- VIEW 3: LOG DETAIL & SAWMILL CUTTING -->
+        <div id="view-detail" class="hidden space-y-5">
+            <!-- Back Header -->
+            <div class="flex items-center justify-between">
+                <button onclick="switchView('yard')" class="flex items-center space-x-1.5 text-slate-300 hover:text-white bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-xl text-xs font-bold">
+                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                    <span>Back to Yard</span>
+                </button>
+                <div class="flex items-center space-x-2">
+                    <button onclick="editCurrentLog()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs font-bold text-amber-400 hover:bg-slate-800">
+                        <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                        <span>Edit / Defects</span>
+                    </button>
+                    <button onclick="deleteCurrentLog()" class="p-2 bg-slate-900 border border-slate-800 rounded-xl text-red-400 hover:bg-red-950/50">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Log Hero Card -->
+            <div id="detail-hero" class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-lg"></div>
+
+            <!-- Quick Yard Defect / Note Update Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-rose-400 flex items-center space-x-1.5">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                        <span>Yard Inspection &amp; Defects</span>
+                    </h3>
+                    <button type="button" onclick="editCurrentLog()" class="text-xs font-bold text-amber-400 hover:underline">
+                        + Update Defects / Grade
+                    </button>
+                </div>
+                <div id="detail-defects-summary" class="text-xs text-slate-300"></div>
+            </div>
+
+            <!-- Milling Yield Comparison Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Sawmill Yield &amp; Overrun</span>
+                    <span id="detail-overrun-badge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-800 text-slate-300">0% Overrun</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+                        <span class="text-[11px] text-slate-500 block">Est. Log Scale</span>
+                        <span id="detail-est-bf" class="text-xl font-extrabold text-amber-400">0 BF</span>
+                    </div>
+                    <div class="bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+                        <span class="text-[11px] text-slate-500 block">Actual Milled Lumber</span>
+                        <span id="detail-milled-bf" class="text-xl font-extrabold text-emerald-400">0 BF</span>
+                    </div>
+                </div>
+
+                <div class="w-full bg-slate-950 rounded-full h-2.5 overflow-hidden border border-slate-800">
+                    <div id="detail-progress-bar" class="bg-emerald-500 h-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Add Cut Lumber Form -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-emerald-400"></i>
+                    <span>Record Milled Lumber</span>
+                </h3>
+
+                <!-- Quick Presets -->
+                <div class="flex space-x-1.5 overflow-x-auto no-scrollbar pb-1">
+                    <button type="button" onclick="applyLumberPreset(1, 6)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">1×6</button>
+                    <button type="button" onclick="applyLumberPreset(1, 8)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">1×8</button>
+                    <button type="button" onclick="applyLumberPreset(2, 4)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">2×4</button>
+                    <button type="button" onclick="applyLumberPreset(2, 6)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">2×6</button>
+                    <button type="button" onclick="applyLumberPreset(2, 8)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">2×8</button>
+                    <button type="button" onclick="applyLumberPreset(4, 4)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">4×4</button>
+                    <button type="button" onclick="applyLumberPreset(6, 6)" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs font-semibold text-slate-300 shrink-0">6×6</button>
+                </div>
+
+                <form onsubmit="addLumberItem(event)" class="space-y-3">
+                    <div class="grid grid-cols-4 gap-2">
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Thick (in)</label>
+                            <input type="number" id="cut-thickness" step="0.25" min="0.25" required placeholder="2"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Width (in)</label>
+                            <input type="number" id="cut-width" step="0.25" min="1" required placeholder="6"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Length (ft)</label>
+                            <input type="number" id="cut-length" step="0.5" min="1" required placeholder="12"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-400 mb-1">Qty</label>
+                            <input type="number" id="cut-qty" min="1" required value="1"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-sm font-bold text-emerald-400 text-center focus:border-emerald-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="cut-has-pith" class="accent-amber-500 rounded w-4 h-4">
+                        <span>Contains Pith (Boxed Heart)</span>
+                    </label>
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-bold py-3 rounded-xl text-sm transition flex items-center justify-center space-x-1.5">
+                        <i data-lucide="plus" class="w-4 h-4"></i>
+                        <span>Add Cut Lumber</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Cut Lumber Tally List -->
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Cut Tally Breakdown</h3>
+                <div id="lumber-tally-list" class="space-y-2"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 4: TOTAL LUMBER INVENTORY -->
+        <div id="view-inventory" class="hidden space-y-5">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-xl font-extrabold tracking-tight text-white">Stock &amp; Drying</h2>
+                    <p class="text-xs text-slate-400">Assign fresh lumber to stacks, kiln &amp; dry inventory</p>
+                </div>
+                <div class="bg-emerald-950/60 border border-emerald-800/60 px-3 py-1.5 rounded-xl text-right">
+                    <span class="text-[10px] uppercase text-emerald-400 font-bold block">Total Stock</span>
+                    <span id="inv-total-bf" class="text-base font-extrabold text-emerald-300">0 BF</span>
+                </div>
+            </div>
+
+            <!-- Collapsible Direct Add Boards to Stock Form -->
+            <form id="direct-stock-form" onsubmit="addDirectStockBoards(event)" class="hidden bg-slate-900 border border-slate-700 rounded-2xl p-4 space-y-3 shadow-lg">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center space-x-1.5">
+                        <i data-lucide="package-plus" class="w-4 h-4 text-slate-400"></i>
+                        <span>Manual Stock Entry</span>
+                    </span>
+                    <button type="button" onclick="toggleDirectStockForm()" class="text-xs text-slate-400 hover:text-white">Cancel</button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Wood Species *</label>
+                        <select id="direct-stock-species" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Initial Location *</label>
+                        <select id="direct-stock-location" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500"></select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-2">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Thick (in)</label>
+                        <input type="number" id="direct-stock-thick" step="0.25" min="0.25" required placeholder="1"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Width (in)</label>
+                        <input type="number" id="direct-stock-width" step="0.25" min="1" required placeholder="6"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Len (ft)</label>
+                        <input type="number" id="direct-stock-len" step="0.5" min="1" required value="12"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 mb-1">Qty</label>
+                        <input type="number" id="direct-stock-qty" min="1" required value="1"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-emerald-400 text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                    <input type="checkbox" id="direct-stock-pith" class="accent-amber-500 rounded w-4 h-4">
+                    <span>Contains Pith (Boxed Heart)</span>
+                </label>
+
+                <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold rounded-xl text-xs transition flex items-center justify-center space-x-1.5">
+                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                    <span>Save Boards to Stock</span>
+                </button>
+            </form>
+
+            <!-- Overall Stock Status Summary Cards -->
+            <div class="grid grid-cols-4 gap-2">
+                <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-center">
+                    <span class="text-[10px] font-bold uppercase text-amber-400 block">Unstacked</span>
+                    <span id="stock-stat-unstacked" class="text-sm font-extrabold text-white mt-0.5 block">0 BF</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-center">
+                    <span class="text-[10px] font-bold uppercase text-sky-400 block">Air Stacks</span>
+                    <span id="stock-stat-stacked" class="text-sm font-extrabold text-white mt-0.5 block">0 BF</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-center">
+                    <span class="text-[10px] font-bold uppercase text-rose-400 block">In Kiln</span>
+                    <span id="stock-stat-kiln" class="text-sm font-extrabold text-white mt-0.5 block">0 BF</span>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-center">
+                    <span class="text-[10px] font-bold uppercase text-emerald-400 block">Inventory</span>
+                    <span id="stock-stat-inventory" class="text-sm font-extrabold text-white mt-0.5 block">0 BF</span>
+                </div>
+            </div>
+
+            <!-- Filter by Species in Inventory -->
+            <div>
+                <select id="inv-species-filter" onchange="renderInventory()" class="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-amber-500">
+                    <option value="all">All Wood Species</option>
+                </select>
+            </div>
+
+            <!-- SECTION 1: UNSTACKED WOOD (FRESH FROM SAWMILL) -->
+            <div class="bg-slate-900/90 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center space-x-1.5">
+                            <i data-lucide="layers" class="w-4 h-4"></i>
+                            <span>Unstacked Wood (Fresh From Mill)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Grouped into 1×, 2×, and 4×/6×+ batches ready for stacking</p>
+                    </div>
+                    <span id="unstacked-batch-count" class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 text-[10px] font-extrabold">0 Batches</span>
+                </div>
+
+                <div id="unstacked-batches-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- SECTION 2: ACTIVE STACKS, KILN & DRY INVENTORY -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between px-1 gap-2">
+                    <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Active Stacks, Kiln &amp; Dry Inventory</h3>
+                    <div class="flex items-center space-x-3 shrink-0">
+                        <button type="button" onclick="toggleDirectStockForm()" class="text-[11px] font-semibold text-slate-400 hover:text-slate-200 underline">
+                            + Add Boards
+                        </button>
+                        <button type="button" onclick="openSettingsModal()" class="text-[11px] font-bold text-amber-400 hover:underline">
+                            + Stack IDs
+                        </button>
+                    </div>
+                </div>
+
+                <div id="inventory-list" class="space-y-3.5"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 5: WOODS / STANDING TREE & BUCKING OPTIMIZER -->
+        <div id="view-woods" class="hidden space-y-5">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-extrabold tracking-tight text-white flex items-center space-x-2">
+                        <i data-lucide="compass" class="w-5 h-5 text-emerald-400"></i>
+                        <span>Woods &amp; Bucking Mode</span>
+                    </h2>
+                    <p class="text-xs text-slate-400">Pin standing trees &amp; calculate optimal log cuts</p>
+                </div>
+            </div>
+
+            <!-- Standing Tree Capture Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">1. Standing Tree &amp; GPS Location</span>
+                    <button type="button" onclick="captureTreeGPS()" id="btn-capture-gps" class="px-3.5 py-2 bg-emerald-950 hover:bg-emerald-900 active:scale-95 border border-emerald-700/60 text-emerald-300 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition">
+                        <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
+                        <span id="gps-btn-label">Get GPS Location</span>
+                    </button>
+                </div>
+
+                <!-- GPS Coordinates & Error Display -->
+                <div id="tree-gps-box" class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs">
+                    <div class="flex items-center space-x-2 text-slate-400 min-w-0">
+                        <i data-lucide="navigation" class="w-4 h-4 text-slate-500 shrink-0"></i>
+                        <span id="tree-gps-coords" class="truncate">No GPS location captured yet</span>
+                    </div>
+                    <div class="flex items-center space-x-2 shrink-0">
+                        <span id="tree-gps-acc-badge" class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                        <button type="button" id="tree-gps-map-link" onclick="switchView('map')" class="hidden text-amber-400 font-bold underline">Map</button>
+                    </div>
+                </div>
+
+                <!-- Standing Tree Photo -->
+                <div class="border-2 border-dashed border-slate-700 rounded-xl p-3 text-center">
+                    <input type="file" id="tree-photo-input" accept="image/*" capture="environment" onchange="handleTreeImageUpload(event)" class="hidden">
+                    <div id="tree-photo-preview-wrap" class="hidden space-y-2">
+                        <img id="tree-photo-preview" src="" alt="Standing tree" class="w-full h-44 object-cover rounded-lg">
+                        <button type="button" onclick="clearTreePhoto()" class="text-xs text-red-400 font-bold">Remove Photo</button>
+                    </div>
+                    <div id="tree-photo-placeholder" onclick="document.getElementById('tree-photo-input').click()" class="py-3.5 cursor-pointer flex items-center justify-center space-x-2 text-slate-300">
+                        <i data-lucide="camera" class="w-5 h-5 text-emerald-400"></i>
+                        <span class="text-xs font-bold">Snap Standing Tree Photo</span>
+                    </div>
+                </div>
+
+                <!-- Species & Stand -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">Tree Species</label>
+                        <select id="tree-species" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"></select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">Timber Stand</label>
+                        <select id="tree-stand" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-white focus:outline-none focus:border-emerald-500"></select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bucking Optimizer Card -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center space-x-1.5">
+                        <i data-lucide="scissors" class="w-4 h-4"></i>
+                        <span>2. Stem Bucking Optimizer</span>
+                    </span>
+                    <select id="buck-rule" onchange="runBuckingOptimizer()" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-200">
+                        <option value="doyle">Doyle Rule</option>
+                        <option value="scribner">Scribner Rule</option>
+                        <option value="intl">Intl 1/4"</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-3 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Butt Dia (in)</label>
+                        <input type="number" id="buck-butt-dia" value="20" min="6" max="80" step="0.5" oninput="runBuckingOptimizer()"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-base font-extrabold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Merchantable (ft)</label>
+                        <input type="number" id="buck-stem-len" value="32" min="8" max="80" step="2" oninput="runBuckingOptimizer()"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-base font-extrabold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Taper (in/8ft)</label>
+                        <input type="number" id="buck-taper" value="1.0" min="0" max="4" step="0.25" oninput="runBuckingOptimizer()"
+                            class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2.5 text-base font-extrabold text-white text-center focus:border-amber-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- Allowed Log Lengths Checkboxes -->
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1.5">Target Cut Lengths (ft)</label>
+                    <div class="flex flex-wrap gap-2">
+                        <label class="inline-flex items-center space-x-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="buck-len-opt accent-amber-500" value="8" checked onchange="runBuckingOptimizer()">
+                            <span>8'</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="buck-len-opt accent-amber-500" value="10" checked onchange="runBuckingOptimizer()">
+                            <span>10'</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="buck-len-opt accent-amber-500" value="12" checked onchange="runBuckingOptimizer()">
+                            <span>12'</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="buck-len-opt accent-amber-500" value="14" onchange="runBuckingOptimizer()">
+                            <span>14'</span>
+                        </label>
+                        <label class="inline-flex items-center space-x-1.5 bg-slate-950 border border-slate-800 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer">
+                            <input type="checkbox" class="buck-len-opt accent-amber-500" value="16" checked onchange="runBuckingOptimizer()">
+                            <span>16'</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Optimizer Results Container -->
+                <div id="bucking-results" class="space-y-2.5 pt-1"></div>
+            </div>
+
+            <!-- Saved Standing Trees List -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Pinned Standing Trees</h3>
+                    <span id="standing-trees-count" class="text-xs font-bold text-emerald-400">0 Trees</span>
+                </div>
+                <div id="standing-trees-list" class="space-y-2.5"></div>
+            </div>
+        </div>
+
+        <!-- VIEW 6: INTERACTIVE TIMBER MAP -->
+        <div id="view-map" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-extrabold tracking-tight text-white flex items-center space-x-2">
+                        <i data-lucide="map" class="w-5 h-5 text-amber-400"></i>
+                        <span>Timber Stand Map</span>
+                    </h2>
+                    <p class="text-xs text-slate-400">Parcel boundaries, stands, trees &amp; felled logs</p>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <button type="button" onclick="toggleBoundaryManager()" id="btn-toggle-boundaries" class="px-3 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 border border-sky-500/50 text-sky-400 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition">
+                        <i data-lucide="pentagon" class="w-3.5 h-3.5"></i>
+                        <span>Boundaries</span>
+                    </button>
+                    <button type="button" onclick="centerMapOnUser()" id="btn-locate-me" class="px-3 py-2 bg-slate-900 hover:bg-slate-800 active:scale-95 border border-slate-700 text-slate-200 rounded-xl text-xs font-bold flex items-center space-x-1.5 transition">
+                        <i data-lucide="crosshair" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span>My GPS</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Collapsible Parcel & Stand Boundary Manager (Shapefile .zip, GeoJSON & Map Drawing) -->
+            <div id="boundary-manager-panel" class="hidden bg-slate-900 border border-sky-500/40 rounded-2xl p-4 space-y-3.5 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400 flex items-center space-x-1.5">
+                        <i data-lucide="layers" class="w-4 h-4"></i>
+                        <span>Parcel &amp; Stand Boundaries</span>
+                    </span>
+                    <button type="button" onclick="toggleBoundaryManager()" class="text-xs text-slate-400 hover:text-white">Close</button>
+                </div>
+
+                <!-- Import Shapefile (.zip) or GeoJSON -->
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Boundary Type</label>
+                            <select id="boundary-import-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-sky-500">
+                                <option value="parcel">Parcel Boundary (Property Line)</option>
+                                <option value="stand">Timber Stand Boundary</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-slate-400 mb-1">Layer / Stand Name</label>
+                            <input type="text" id="boundary-import-name" placeholder="e.g. Cupstone Parcel / North Ridge"
+                                class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500">
+                        </div>
+                    </div>
+
+                    <input type="file" id="shapefile-upload-input" accept=".zip,.geojson,.json" onchange="handleBoundaryFileUpload(event)" class="hidden">
+                    <div class="grid grid-cols-2 gap-2 pt-0.5">
+                        <button type="button" onclick="document.getElementById('shapefile-upload-input').click()" class="py-2.5 px-3 bg-sky-600 hover:bg-sky-500 active:scale-[0.98] text-white font-extrabold rounded-xl text-xs flex items-center justify-center space-x-1.5 transition">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            <span>Upload .ZIP / GeoJSON</span>
+                        </button>
+                        <button type="button" onclick="startDrawingBoundary()" class="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 active:scale-[0.98] border border-slate-700 text-amber-400 font-extrabold rounded-xl text-xs flex items-center justify-center space-x-1.5 transition">
+                            <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                            <span>Draw on Map</span>
+                        </button>
+                    </div>
+                    <p class="text-[10px] text-slate-400 leading-relaxed">
+                        Supports zipped ESRI Shapefiles (<b>.zip</b> with .shp, .shx, .dbf &amp; .prj) from county GIS/QGIS, or <b>.geojson</b> files.
+                    </p>
+                </div>
+
+                <!-- Saved Boundaries List -->
+                <div class="space-y-1.5">
+                    <span class="text-[11px] font-bold text-slate-400 block">Loaded Map Boundaries</span>
+                    <div id="boundary-layers-list" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <!-- Active Map Drawing Banner (Shown when tapping vertices on map) -->
+            <div id="map-draw-banner" class="hidden bg-amber-950/90 border border-amber-500/60 rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between text-xs">
+                    <span class="font-extrabold text-amber-300 flex items-center space-x-1.5">
+                        <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                        <span id="map-draw-status">Tap corners on the map (0 pts)</span>
+                    </span>
+                    <button type="button" onclick="undoLastDrawVertex()" class="text-amber-300 underline font-bold text-[11px]">Undo Pt</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="cancelDrawingBoundary()" class="py-2 bg-slate-900 text-slate-300 font-bold rounded-lg text-xs">Cancel</button>
+                    <button type="button" onclick="finishDrawingBoundary()" class="py-2 bg-amber-500 text-slate-950 font-extrabold rounded-lg text-xs">Finish &amp; Save Polygon</button>
+                </div>
+            </div>
+
+            <!-- Live GPS Accuracy Status Banner -->
+            <div id="map-live-gps-bar" class="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between text-xs">
+                <span class="text-slate-400">Live Device GPS Accuracy:</span>
+                <span id="map-live-acc-text" class="font-bold text-slate-300">Tap "My GPS" to check</span>
+            </div>
+
+            <!-- Map Filter & Layer Controls -->
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex space-x-1.5">
+                    <button type="button" onclick="setMapFilter('all')" id="map-filter-all" class="map-filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-amber-500 text-slate-950 transition">All</button>
+                    <button type="button" onclick="setMapFilter('standing')" id="map-filter-standing" class="map-filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 transition">Standing</button>
+                    <button type="button" onclick="setMapFilter('felled')" id="map-filter-felled" class="map-filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 transition">Felled</button>
+                </div>
+                <button type="button" onclick="toggleMapBaseLayer()" id="btn-map-layer" class="px-3.5 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 flex items-center space-x-1.5">
+                    <i data-lucide="satellite" class="w-3.5 h-3.5 text-emerald-400"></i>
+                    <span id="map-layer-label">Satellite</span>
+                </button>
+            </div>
+
+            <!-- Interactive Map Canvas -->
+            <div class="relative bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
+                <div id="timber-map" class="w-full h-[58vh] min-h-[380px]"></div>
+                
+                <!-- Map Legend Overlay -->
+                <div class="bg-slate-950/90 backdrop-blur-md border-t border-slate-800 px-3.5 py-2.5 flex items-center justify-between flex-wrap gap-2 text-[11px]">
+                    <div class="flex items-center flex-wrap gap-3">
+                        <span class="flex items-center space-x-1.5 text-slate-300">
+                            <span class="w-3.5 h-2.5 border-2 border-dashed border-amber-400 bg-amber-400/10 inline-block"></span>
+                            <span>Parcel</span>
+                        </span>
+                        <span class="flex items-center space-x-1.5 text-slate-300">
+                            <span class="w-3.5 h-2.5 border-2 border-sky-400 bg-sky-400/20 inline-block"></span>
+                            <span>Stand</span>
+                        </span>
+                        <span class="flex items-center space-x-1.5 text-slate-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white inline-block"></span>
+                            <span>Standing</span>
+                        </span>
+                        <span class="flex items-center space-x-1.5 text-slate-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white inline-block"></span>
+                            <span>Felled</span>
+                        </span>
+                    </div>
+                    <span class="text-slate-400">Ring = ±GPS</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 7: SAWMILL / SAWING STATION -->
+        <div id="view-sawing" class="hidden space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-xl font-extrabold tracking-tight text-white flex items-center space-x-2">
+                        <i data-lucide="disc" class="w-5 h-5 text-amber-400"></i>
+                        <span>Sawmill Station</span>
+                    </h2>
+                    <p id="sawing-subtitle" class="text-xs text-slate-400">Sawyer tally, live-edge slabs, blades &amp; hours</p>
+                </div>
+                <span id="sawing-active-blade-badge" class="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-bold text-emerald-400">
+                    Blade #1 • 0 BF
+                </span>
+            </div>
+
+            <!-- Sub-Navigation Tabs inside Sawing -->
+            <div class="grid grid-cols-3 gap-1.5 bg-slate-900 p-1.5 rounded-2xl border border-slate-800">
+                <button type="button" onclick="setSawingSubTab('tally')" id="saw-tab-tally" class="saw-sub-btn py-2.5 px-2 rounded-xl text-xs font-extrabold bg-amber-500 text-slate-950 transition">
+                    Sawyer Tally
+                </button>
+                <button type="button" onclick="setSawingSubTab('slabs')" id="saw-tab-slabs" class="saw-sub-btn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">
+                    Live-Edge Slabs
+                </button>
+                <button type="button" onclick="setSawingSubTab('equipment')" id="saw-tab-equipment" class="saw-sub-btn py-2.5 px-2 rounded-xl text-xs font-bold text-slate-300 hover:text-white transition">
+                    Blades &amp; Hours
+                </button>
+            </div>
+
+            <!-- Active Log Selector -->
+            <div id="sawing-log-selector-card" class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <label class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Log on Mill</label>
+                    <span id="sawing-log-yield-summary" class="text-xs font-bold text-emerald-400">0 / 0 BF</span>
+                </div>
+                <select id="sawing-log-select" onchange="onSawingLogChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm font-bold text-white focus:outline-none focus:border-amber-500"></select>
+                <div id="sawing-no-logs-notice" class="hidden text-xs text-slate-400 flex items-center justify-between pt-1">
+                    <span>No logs in yard yet.</span>
+                    <button type="button" onclick="openAddLogForm()" class="text-amber-400 font-bold underline">+ Add a Log First</button>
+                </div>
+            </div>
+
+            <!-- SUB-VIEW A: SAWYER MODE -->
+            <div id="saw-panel-tally" class="space-y-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-white">Sawyer Quick-Tap</span>
+                        <div class="flex items-center space-x-2">
+                            <button type="button" onclick="toggleSawyerPithMode()" id="btn-sawyer-pith-toggle" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-slate-950 text-slate-400 border border-slate-700 transition">
+                                Pith: OFF
+                            </button>
+                            <div class="flex items-center space-x-1">
+                                <span class="text-[11px] text-slate-400">Len:</span>
+                                <select id="sawyer-cut-length" class="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-xs font-extrabold text-amber-400 focus:outline-none">
+                                    <option value="6">6'</option>
+                                    <option value="8">8'</option>
+                                    <option value="10">10'</option>
+                                    <option value="12" selected>12'</option>
+                                    <option value="14">14'</option>
+                                    <option value="16">16'</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sawyer-buttons-grid" class="grid grid-cols-2 gap-2.5"></div>
+
+                    <form onsubmit="addCustomSawingLumber(event)" class="pt-2 border-t border-slate-800 space-y-2.5">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Custom Dimension Batch</span>
+                        <div class="grid grid-cols-4 gap-2">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">Thick (in)</label>
+                                <input type="number" id="saw-custom-thick" step="0.25" min="0.25" required placeholder="1.25"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">Width (in)</label>
+                                <input type="number" id="saw-custom-width" step="0.25" min="1" required placeholder="7"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">Len (ft)</label>
+                                <input type="number" id="saw-custom-len" step="0.5" min="1" required value="12"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-emerald-500 focus:outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 mb-1">Qty</label>
+                                <input type="number" id="saw-custom-qty" min="1" required value="1"
+                                    class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-emerald-400 text-center focus:border-emerald-500 focus:outline-none">
+                            </div>
+                        </div>
+                        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                            <input type="checkbox" id="saw-custom-pith" class="accent-amber-500 rounded w-4 h-4">
+                            <span>Contains Pith (Boxed Heart)</span>
+                        </label>
+                        <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold rounded-xl text-sm transition">
+                            + Add Custom Lumber Batch
+                        </button>
+                    </form>
+                </div>
+
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Current Log Tally</h3>
+                    <div id="sawing-current-tally-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Finish Milling & Send to Stock Button -->
+                <button type="button" onclick="finishMillingLog()" id="btn-finish-milling-tally" class="w-full py-3.5 bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold rounded-2xl text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 transition">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span>Finish Log &amp; Send Boards to Stock</span>
+                </button>
+            </div>
+
+            <!-- SUB-VIEW B: LIVE-EDGE SLAB CALCULATOR -->
+            <div id="saw-panel-slabs" class="hidden space-y-4">
+                <form onsubmit="addLiveEdgeSlab(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-amber-400">Live-Edge Slab Calculator</span>
+                        <span id="slab-live-bf" class="text-xs font-extrabold text-emerald-400">0 BF</span>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Thick (in)</label>
+                            <input type="number" id="slab-thick" step="0.25" min="0.5" value="2" required oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Length (ft)</label>
+                            <input type="number" id="slab-length" step="0.5" min="1" value="10" required oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Qty Slabs</label>
+                            <input type="number" id="slab-qty" min="1" value="1" required oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-emerald-400 text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Narrow End (in)</label>
+                            <input type="number" id="slab-width-narrow" step="0.5" min="4" placeholder="18" required oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Middle (in)</label>
+                            <input type="number" id="slab-width-mid" step="0.5" min="4" placeholder="21" oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Wide Butt (in)</label>
+                            <input type="number" id="slab-width-wide" step="0.5" min="4" placeholder="24" required oninput="updateSlabLiveBF()"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2 py-2.5 text-sm font-bold text-white text-center focus:border-amber-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 pt-1 cursor-pointer">
+                        <input type="checkbox" id="slab-bookmatch" class="accent-amber-500 rounded w-4 h-4">
+                        <span>Tag as Sequential Bookmatched / Boule Set</span>
+                    </label>
+
+                    <button type="submit" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white font-extrabold rounded-xl text-sm transition">
+                        + Record Live-Edge Slab(s)
+                    </button>
+                </form>
+
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Slabs Cut From This Log</h3>
+                    <div id="sawing-slabs-list" class="space-y-2"></div>
+                </div>
+
+                <!-- Finish Milling & Send to Stock Button (Slabs Tab) -->
+                <button type="button" onclick="finishMillingLog()" class="w-full py-3.5 bg-amber-500 hover:bg-amber-400 active:scale-[0.98] text-slate-950 font-extrabold rounded-2xl text-sm shadow-lg shadow-amber-500/20 flex items-center justify-center space-x-2 transition">
+                    <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                    <span>Finish Log &amp; Send Boards to Stock</span>
+                </button>
+            </div>
+
+            <!-- SUB-VIEW C: BLADES, FUEL & MACHINE HOURS -->
+            <div id="saw-panel-equipment" class="hidden space-y-4">
+                <!-- Active Blade Card -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">Active Bandsaw Blade</span>
+                            <h3 id="blade-active-title" class="text-base font-extrabold text-white">Blade #1 • 1-1/4"</h3>
+                        </div>
+                        <span id="blade-active-bf" class="text-xl font-extrabold text-amber-400">0 BF</span>
+                    </div>
+                    <p id="blade-active-meta" class="text-xs text-slate-400">Installed Today • 0 logs cut on this blade</p>
+
+                    <div class="pt-2 border-t border-slate-800 space-y-2">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="new-blade-spec" placeholder='e.g. 1-1/4" 7/8" Pitch' class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                            <select id="blade-swap-reason" class="bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-slate-200 focus:outline-none">
+                                <option value="Dull / Resharpen">Dull (Send to Sharpen)</option>
+                                <option value="Hit Metal / Rock">Hit Nail / Stone</option>
+                                <option value="Blade Snapped">Blade Snapped</option>
+                                <option value="Species Change">Species / Profile Swap</option>
+                            </select>
+                        </div>
+                        <button type="button" onclick="swapSawBlade()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 font-bold rounded-xl text-xs transition">
+                            Log Blade Swap &amp; Reset Counter
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Fuel & Hour Meter Form -->
+                <form onsubmit="logEquipmentHours(event)" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-sky-400 block">Log Engine Hours &amp; Fuel</span>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Hour Meter</label>
+                            <input type="number" id="eq-hours" step="0.1" min="0" required placeholder="142.5"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-bold text-white text-center focus:border-sky-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Fuel (Gal)</label>
+                            <input type="number" id="eq-fuel-gal" step="0.1" min="0" value="0"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-bold text-white text-center focus:border-sky-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 mb-1">Fuel Cost ($)</label>
+                            <input type="number" id="eq-fuel-cost" step="0.01" min="0" value="0"
+                                class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-2 text-sm font-bold text-emerald-400 text-center focus:border-sky-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <input type="text" id="eq-notes" placeholder="Maintenance note (e.g. Lube guide bearings, clean filter)..."
+                        class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-sky-500">
+                    <button type="submit" class="w-full py-2.5 bg-sky-600 hover:bg-sky-500 text-white font-extrabold rounded-xl text-xs transition">
+                        Save Hour &amp; Fuel Entry
+                    </button>
+                </form>
+
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 px-1">Blade &amp; Hour Meter History</h3>
+                    <div id="equipment-history-list" class="space-y-2"></div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar (Woods -> Log Yard -> Map -> Sawing -> Stock) -->
+    <nav class="bottom-nav fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-2 pt-2 shadow-2xl">
+        <div class="max-w-xl mx-auto grid grid-cols-5 items-center text-center">
+            <button onclick="switchView('woods')" id="nav-woods" class="nav-btn flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-white transition">
+                <i data-lucide="compass" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Woods</span>
+            </button>
+            <button onclick="switchView('yard')" id="nav-yard" class="nav-btn flex flex-col items-center justify-center py-1.5 text-amber-400 transition">
+                <i data-lucide="logs" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Log Yard</span>
+            </button>
+            <button onclick="switchView('map')" id="nav-map" class="nav-btn flex flex-col items-center justify-center -mt-4 text-slate-300">
+                <div id="nav-map-ring" class="w-12 h-12 rounded-2xl bg-slate-800 border-2 border-slate-700 flex items-center justify-center shadow-lg text-amber-400 transition">
+                    <i data-lucide="map" class="w-5 h-5"></i>
+                </div>
+                <span class="text-[10px] font-bold mt-1">Map</span>
+            </button>
+            <button onclick="switchView('sawing')" id="nav-sawing" class="nav-btn flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-white transition">
+                <i data-lucide="disc" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Sawing</span>
+            </button>
+            <button onclick="switchView('inventory')" id="nav-inventory" class="nav-btn flex flex-col items-center justify-center py-1.5 text-slate-400 hover:text-white transition">
+                <i data-lucide="package" class="w-5 h-5 mb-0.5"></i>
+                <span class="text-[10px] font-bold">Stock</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Settings & Cloud Backup Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md max-h-[88vh] overflow-y-auto p-5 space-y-5 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-white">Mill Settings &amp; Cloud Database</h3>
+                <button onclick="closeSettingsModal()" class="p-1.5 text-slate-400 hover:text-white rounded-lg bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Farm & Sawyer Profile -->
+            <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-3.5 space-y-3">
+                <label class="text-xs font-extrabold uppercase tracking-wider text-amber-400 flex items-center space-x-1.5">
+                    <i data-lucide="home" class="w-4 h-4"></i>
+                    <span>Farm &amp; Sawyer Profile</span>
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Farm / Mill Name</label>
+                        <input type="text" id="profile-farm-name" placeholder="Cupstone Margin"
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Your Name (Head Sawyer)</label>
+                        <input type="text" id="profile-sawyer-name" placeholder="Enter your name..."
+                            class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                </div>
+                <button type="button" onclick="saveFarmProfile()" class="w-full py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold rounded-xl text-xs transition">
+                    Save Farm &amp; Sawyer Profile
+                </button>
+            </div>
+
+            <!-- Google Sheets Two-Way Database Sync & Restore -->
+            <div class="bg-slate-950 border border-emerald-500/30 rounded-xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="text-xs font-extrabold uppercase tracking-wider text-emerald-400 flex items-center space-x-1.5">
+                        <i data-lucide="database" class="w-4 h-4"></i>
+                        <span>Google Sheets Database Sync</span>
+                    </label>
+                    <button type="button" onclick="toggleScriptInstructions()" class="text-[11px] text-amber-400 underline font-semibold">
+                        Setup Guide
+                    </button>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    Every edit automatically backs up your entire database (Logs, Lumber, Standing Trees, Map Boundaries, Stacks, Blades &amp; Settings) to Google Sheets. Use <b>Restore from Sheet</b> anytime after updating the app.
+                </p>
+                <div class="flex space-x-2">
+                    <input type="url" id="sheets-webhook-input" placeholder="https://script.google.com/macros/s/..." 
+                        class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-emerald-500">
+                    <button type="button" onclick="saveSheetsUrl()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs">
+                        Save
+                    </button>
+                </div>
+
+                <!-- Two-Way Action Buttons -->
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="manualSyncToSheets()" class="py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-400 font-bold rounded-xl text-xs flex items-center justify-center space-x-1.5 transition">
+                        <i data-lucide="cloud-upload" class="w-3.5 h-3.5"></i>
+                        <span>Backup Now</span>
+                    </button>
+                    <button type="button" onclick="confirmRestoreFromSheets()" class="py-2 px-3 bg-slate-900 hover:bg-slate-800 border border-amber-500/40 text-amber-400 font-bold rounded-xl text-xs flex items-center justify-center space-x-1.5 transition">
+                        <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                        <span>Restore from Sheet</span>
+                    </button>
+                </div>
+
+                <!-- Collapsible Apps Script Instructions -->
+                <div id="script-instructions" class="hidden pt-2 border-t border-slate-800 space-y-2 text-[11px] text-slate-300">
+                    <ol class="list-decimal list-inside space-y-1 text-slate-400">
+                        <li>Open a <b>Google Sheet</b> and click <b>Extensions &gt; Apps Script</b>.</li>
+                        <li>Replace all code with this <b>Two-Way Sync &amp; Google Drive Photo Script</b>:</li>
+                    </ol>
+                    <div class="relative">
+                        <pre id="apps-script-code" class="bg-slate-900 p-2.5 rounded-lg text-[10px] text-emerald-300 overflow-x-auto border border-slate-800 font-mono">function getOrCreateSubfolder_(parent, folderName) {
+  var folders = parent.getFoldersByName(folderName);
+  return folders.hasNext() ? folders.next() : parent.createFolder(folderName);
+}
+
+function getOrCreatePhotoFolder_() {
+  var root = DriveApp.getRootFolder();
+  var appFolder = getOrCreateSubfolder_(root, "TimberTrack");
+  return getOrCreateSubfolder_(appFolder, "Photos");
+}
+
+function saveBase64PhotoToDrive_(folder, dataUrl, fileName) {
+  if (!dataUrl || dataUrl.indexOf("data:image/") !== 0) return dataUrl || "";
+  var existing = folder.getFilesByName(fileName);
+  while (existing.hasNext()) {
+    existing.next().setTrashed(true);
+  }
+  var parts = dataUrl.split(",");
+  var mimeMatch = parts[0].match(/:(.*?);/);
+  var mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  var bytes = Utilities.base64Decode(parts[1]);
+  var blob = Utilities.newBlob(bytes, mime, fileName);
+  var file = folder.createFile(blob);
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return "https://drive.google.com/uc?export=view&id=" + file.getId();
+}
+// ... existing code ... -->
+        let currentFilter = 'all';
+        let activeLogId = null;
+        let sawingLogId = null;
+        let sawyerPithActive = false;
+        let currentSawingSubTab = 'tally';
+        let currentPhotoBase64 = null;
+        let currentLogCoords = null;
+        let selectedDefects = [];
+        let currentTreePhotoBase64 = null;
+// ... existing code ... -->
+        function getNextLogTagNumber(offset = 1) {
+            let maxNum = 0;
+            logs.forEach(l => {
+                const match = String(l.tagNumber || '').match(/(\d+)$/);
+                if (match) {
+                    const num = parseInt(match[1], 10);
+                    if (num > maxNum) maxNum = num;
+                }
+            });
+            return `LOG-${String(maxNum + offset).padStart(3, '0')}`;
+        }
+
+        function escapeAttr(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/'/g, '&#39;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function openAddLogForm() {
+            populateDropdowns();
+            document.getElementById('log-form').reset();
+            document.getElementById('edit-log-id').value = '';
+            document.getElementById('form-title').textContent = 'Log New Timber';
+            document.getElementById('log-owner').value = 'Cupstone';
+            document.getElementById('log-grade').value = 'Select';
+            document.getElementById('log-defect-pct').value = 0;
+            currentLogCoords = null;
+            const gpsTxt = document.getElementById('log-form-gps-text');
+            if (gpsTxt) gpsTxt.textContent = 'No GPS coordinates attached';
+            selectedDefects = [];
+            syncDefectChipUI();
+            clearPhoto();
+            updateLiveBF();
+            switchView('add-log');
+        }
+
+        function captureLogFormGPS() {
+            const gpsTxt = document.getElementById('log-form-gps-text');
+            if (!navigator.geolocation) {
+                if (gpsTxt) gpsTxt.textContent = 'GPS unavailable on this device';
+                return;
+            }
+            if (gpsTxt) gpsTxt.textContent = 'Acquiring GPS fix...';
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    currentLogCoords = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        accuracy: Math.round(pos.coords.accuracy)
+                    };
+                    if (gpsTxt) {
+                        gpsTxt.textContent = `${currentLogCoords.lat.toFixed(5)}, ${currentLogCoords.lng.toFixed(5)} (±${currentLogCoords.accuracy}m)`;
+                    }
+                    showToast(`Pinned log GPS (±${currentLogCoords.accuracy}m)`);
+                },
+                (err) => {
+                    if (gpsTxt) gpsTxt.textContent = `GPS error: ${err.message}`;
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+            );
+        }
+
+        function editCurrentLog() {
+            const log = logs.find(l => l.id === activeLogId);
+            if (!log) return;
+
+            populateDropdowns();
+            document.getElementById('edit-log-id').value = log.id;
+            document.getElementById('form-title').textContent = `Edit Log ${log.tagNumber}`;
+            document.getElementById('log-species').value = log.species;
+            document.getElementById('log-stand').value = log.stand;
+            document.getElementById('log-owner').value = log.owner || 'Cupstone';
+            document.getElementById('log-rule').value = log.rule || 'doyle';
+            document.getElementById('log-diameter').value = log.diameter;
+            document.getElementById('log-length').value = log.length;
+            document.getElementById('log-grade').value = log.grade || 'Select';
+            document.getElementById('log-defect-pct').value = log.defectPct || 0;
+            document.getElementById('log-notes').value = log.notes || '';
+
+            currentLogCoords = log.coords ? { ...log.coords } : null;
+            const gpsTxt = document.getElementById('log-form-gps-text');
+            if (gpsTxt) {
+                gpsTxt.textContent = currentLogCoords
+                    ? `${currentLogCoords.lat.toFixed(5)}, ${currentLogCoords.lng.toFixed(5)} (±${currentLogCoords.accuracy || 10}m)`
+                    : 'No GPS coordinates attached';
+            }
+
+            selectedDefects = Array.isArray(log.defects) ? [...log.defects] : [];
+            syncDefectChipUI();
+
+            if (log.photo) {
+                currentPhotoBase64 = log.photo;
+                document.getElementById('photo-preview').src = log.photo;
+                document.getElementById('photo-preview-container').classList.remove('hidden');
+                document.getElementById('photo-placeholder').classList.add('hidden');
+            } else {
+                clearPhoto();
+            }
+
+            updateLiveBF();
+            switchView('add-log');
+        }
+
+        function saveLog(event) {
+            event.preventDefault();
+            const editId = document.getElementById('edit-log-id').value;
+            const species = document.getElementById('log-species').value;
+            const stand = document.getElementById('log-stand').value;
+            const owner = (document.getElementById('log-owner').value || 'Cupstone').trim();
+            const rule = document.getElementById('log-rule').value;
+            const diameter = parseFloat(document.getElementById('log-diameter').value);
+            const length = parseFloat(document.getElementById('log-length').value);
+            const grade = document.getElementById('log-grade').value;
+            const defectPct = parseInt(document.getElementById('log-defect-pct').value || '0', 10);
+            const notes = document.getElementById('log-notes').value.trim();
+
+            const grossBf = calculateLogBoardFeet(diameter, length, rule);
+            const estBf = Math.round(grossBf * (1 - defectPct / 100));
+
+            if (editId) {
+                const idx = logs.findIndex(l => l.id === editId);
+                if (idx >= 0) {
+                    logs[idx] = {
+                        ...logs[idx],
+                        species,
+                        stand,
+                        owner,
+                        rule,
+                        diameter,
+                        length,
+                        grade,
+                        defects: [...selectedDefects],
+                        defectPct,
+                        grossBf,
+                        estBf,
+                        notes,
+                        coords: currentLogCoords,
+                        photo: currentPhotoBase64
+                    };
+                    saveToStorage(true);
+                    showToast(`Updated ${logs[idx].tagNumber}`);
+                    openLogDetail(editId);
+                    return;
+                }
+            }
+
+            const tagNumber = getNextLogTagNumber(1);
+            const newLog = {
+                id: 'log_' + Date.now(),
+                tagNumber,
+                date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                owner,
+                species,
+                stand,
+                rule,
+                diameter,
+                length,
+                grade,
+                defects: [...selectedDefects],
+                defectPct,
+                grossBf,
+                estBf,
+                notes,
+                coords: currentLogCoords,
+                photo: currentPhotoBase64,
+                status: 'yard',
+                lumber: []
+            };
+
+            logs.unshift(newLog);
+            saveToStorage(true);
+            showToast(`Added ${tagNumber} (${estBf} BF)`);
+            switchView('yard');
+        }
+// ... existing code ... -->
+            const unstackedArr = Array.from(unstackedGroups.values());
+            if (unstackedCountEl) unstackedCountEl.textContent = `${unstackedArr.length} Batch${unstackedArr.length === 1 ? '' : 'es'}`;
+
+            const locOptionsHtml = config.stackLocations.map(loc => `<option value="${escapeAttr(loc)}">${loc}</option>`).join('');
+
+            if (unstackedArr.length === 0) {
+                unstackedList.innerHTML = `<p class="text-xs text-slate-500 text-center py-3 bg-slate-950/60 rounded-xl border border-slate-800/80">All milled lumber has been assigned to a stack or inventory.</p>`;
+            } else {
+                unstackedList.innerHTML = unstackedArr.map(g => {
+                    const breakdownText = Array.from(g.dimsSummary.entries()).map(([d, q]) => `${q}× (${d})`).join(', ');
+                    return `
+                        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                            <div class="flex items-start justify-between">
+                                <div>
+                                    <div class="flex items-center space-x-1.5">
+                                        <span class="text-xs font-extrabold text-amber-400">${g.species}</span>
+                                        <span class="text-slate-600">•</span>
+                                        <span class="text-xs font-bold text-white">${g.categoryLabel}</span>
+                                        ${g.hasPith ? `<span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60 text-[10px] font-extrabold">PITH</span>` : ''}
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">${breakdownText}</p>
+                                </div>
+                                <div class="text-right shrink-0">
+                                    <span class="text-sm font-extrabold text-emerald-400">${g.bf} BF</span>
+                                    <span class="text-[10px] text-slate-500 block">${g.qty} pcs</span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center space-x-2 pt-1 border-t border-slate-800/80">
+                                <span class="text-[11px] font-semibold text-slate-400 shrink-0">Assign to:</span>
+                                <select onchange="assignUnstackedGroupToLocation('${escapeAttr(g.key)}', this.value)" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-amber-500">
+                                    <option value="">Choose Stack / Kiln...</option>
+                                    ${locOptionsHtml}
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const stacksArr = Array.from(stackMap.values());
+            if (stacksArr.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-500 text-center py-8 bg-slate-900/40 rounded-2xl border border-slate-800/60">No stacked lumber yet. Assign unstacked batches above to start tracking drying time.</p>`;
+                lucide.createIcons();
+                return;
+            }
+
+            list.innerHTML = stacksArr.map(st => {
+                const isKiln = st.stackId === 'Kiln';
+                const isFinalInv = st.stackId === 'Inventory';
+                const headerBadgeColor = isFinalInv
+                    ? 'text-emerald-400 border-emerald-500/40'
+                    : isKiln
+                        ? 'text-rose-400 border-rose-500/40'
+                        : 'text-sky-400 border-slate-800';
+
+                const batchesHtml = Array.from(st.batches.values()).map(b => {
+                    const moveOptions = config.stackLocations
+                        .map(loc => `<option value="${escapeAttr(loc)}" ${loc === st.stackId ? 'selected' : ''}>${loc}</option>`)
+                        .join('');
+                    return `
+                        <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex items-center space-x-1.5">
+                                    <span class="text-xs font-bold text-amber-400">${b.species}</span>
+                                    ${b.hasPith ? `<span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-700/60 text-[9px] font-extrabold">PITH</span>` : ''}
+                                </div>
+                                <div class="text-sm font-extrabold text-white">${b.thick}" × ${b.isSlab ? '~' : ''}${b.width}" × ${b.length}' <span class="text-xs font-normal text-slate-400">(${b.qty} pcs)</span></div>
+                                <div class="text-[11px] text-slate-400 mt-0.5">
+                                    <span class="text-emerald-400 font-bold">${b.bf} BF</span> • Time here: <b class="text-slate-200">${formatDaysElapsed(b.stackedAt)}</b>
+                                </div>
+                            </div>
+                            <div class="shrink-0">
+                                <select onchange="moveBatchToLocation('${escapeAttr(b.key)}', this.value)" title="Change Stack ID / Move Batch"
+                                    class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-amber-500 max-w-[130px]">
+                                    ${moveOptions}
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                return `
+                    <div class="bg-slate-900 border ${headerBadgeColor} rounded-2xl p-4 space-y-3 shadow-md">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <div class="flex items-center space-x-2">
+                                    <h4 class="text-base font-extrabold text-white">${st.stackId}</h4>
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-800 text-[10px] font-bold text-slate-300">${st.batches.size} batch${st.batches.size === 1 ? '' : 'es'}</span>
+                                </div>
+                                <p class="text-xs text-slate-400 mt-0.5">
+                                    Total: <b class="text-emerald-400">${st.totalBf} BF</b> (${st.totalPieces} pcs) • Stacked: <b class="text-white">${formatDaysElapsed(st.earliestStackedAt)}</b>
+                                </p>
+                            </div>
+
+                            ${!isFinalInv ? `
+                                <button type="button" onclick="moveEntireStackToLocation('${escapeAttr(st.stackId)}', '${isKiln ? 'Inventory' : 'Kiln'}')"
+                                    class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition ${isKiln ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700/60'}">
+                                    ${isKiln ? 'Move Stack → Inventory' : 'Move Stack → Kiln'}
+                                </button>
+                            ` : ''}
+                        </div>
+
+                        <div class="space-y-2">
+                            ${batchesHtml}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+// ... existing code ... -->
+        function executeBuckPlanToLogs(species, stand, rule, plan, coords, photo) {
+            plan.segments.forEach((seg, idx) => {
+                const tagNumber = getNextLogTagNumber(idx + 1);
+                logs.unshift({
+                    id: `log_${Date.now()}_${idx}`,
+                    tagNumber,
+                    date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                    owner: 'Cupstone',
+                    species,
+                    stand,
+                    rule,
+                    diameter: seg.smallEndDia,
+                    length: seg.length,
+                    grade: 'Select',
+                    defects: [],
+                    defectPct: 0,
+                    grossBf: seg.bf,
+                    estBf: seg.bf,
+                    notes: `Bucked Log #${idx + 1} of ${plan.segments.length} from stem`,
+                    photo: idx === 0 ? photo : null,
+                    coords: coords ? { ...coords } : null,
+                    status: 'yard',
+                    lumber: []
+                });
+            });
+
+            saveToStorage(true);
+            showToast(`Added ${plan.segments.length} logs (${plan.totalBf} BF) to Yard!`);
+        }
+// ... existing code ... -->
+</html>
