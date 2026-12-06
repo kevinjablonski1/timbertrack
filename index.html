@@ -98,21 +98,46 @@
                     <h2 class="text-lg font-extrabold text-white">Map</h2>
                     <p class="text-xs text-slate-400">Standing and felled trees</p>
                 </div>
-                <button type="button" onclick="centerMapOnGPS()" class="px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-xs flex items-center gap-1.5">
-                    <span>My GPS</span>
+            </div>
+
+            <div class="relative bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-xl">
+                <div id="map-container" class="w-full rounded-xl overflow-hidden"></div>
+                <button type="button" onclick="centerMapOnGPS()" aria-label="Center on my location" title="Center on my location" class="absolute bottom-5 right-5 z-[500] w-11 h-11 rounded-full bg-slate-900/95 hover:bg-slate-800 active:scale-95 border border-slate-700 text-sky-400 shadow-2xl flex items-center justify-center transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path stroke-linecap="round" d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+                        <circle cx="12" cy="12" r="7" stroke-opacity="0.45"/>
+                    </svg>
                 </button>
             </div>
 
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-2 shadow-xl">
-                <div id="map-container" class="w-full rounded-xl overflow-hidden"></div>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2.5 text-xs">
-                <div class="flex items-center gap-4">
-                    <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Standing</span>
-                    <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Felled</span>
+            <!-- Live GPS Telemetry Card on Map -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">Live GPS Receiver</span>
+                    <span id="map-gps-status" class="text-[11px] font-semibold text-slate-400">Locating...</span>
                 </div>
-                <span id="map-pin-count" class="text-slate-400 font-semibold">0 GPS pins</span>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                        <p class="text-[10px] text-slate-400">Lat / Lng</p>
+                        <p id="map-live-coords" class="text-[11px] font-mono font-bold text-white mt-0.5">--</p>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                        <p class="text-[10px] text-slate-400">Accuracy</p>
+                        <p id="map-live-acc" class="text-xs font-extrabold text-emerald-400 mt-0.5">--</p>
+                    </div>
+                    <div class="bg-slate-950 border border-slate-800 rounded-xl p-2">
+                        <p class="text-[10px] text-slate-400">Elevation</p>
+                        <p id="map-live-alt" class="text-xs font-extrabold text-amber-400 mt-0.5">--</p>
+                    </div>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-xs">
+                    <div class="flex items-center gap-4">
+                        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Standing</span>
+                        <span class="flex items-center gap-1.5 text-slate-300"><span class="w-3 h-3 rounded-full bg-amber-500 inline-block"></span> Felled</span>
+                    </div>
+                    <span id="map-pin-count" class="text-slate-400 font-semibold">0 GPS pins</span>
+                </div>
             </div>
         </section>
 
@@ -423,12 +448,16 @@
             </div>
             <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-bold text-slate-300">GPS Coordinates</span>
+                    <span class="text-xs font-bold text-slate-300">GPS Coordinates &amp; Accuracy</span>
                     <button type="button" onclick="captureTreeGPS()" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">Capture GPS</button>
                 </div>
                 <div class="grid grid-cols-2 gap-2">
-                    <input id="tree-lat" type="text" placeholder="Latitude" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
-                    <input id="tree-lng" type="text" placeholder="Longitude" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200">
+                    <input id="tree-lat" type="text" placeholder="Latitude" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                    <input id="tree-lng" type="text" placeholder="Longitude" class="bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="tree-gps-acc" type="text" placeholder="Accuracy (±m)" readonly class="bg-slate-900/60 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-emerald-400 font-mono">
+                    <input id="tree-gps-alt" type="text" placeholder="Elevation (ft)" readonly class="bg-slate-900/60 border border-slate-800 rounded-lg px-2.5 py-1 text-[11px] text-amber-400 font-mono">
                 </div>
             </div>
             <div>
@@ -871,6 +900,8 @@
                     height: 36,
                     lat: 42.4440,
                     lng: -76.5019,
+                    gpsAccM: null,
+                    gpsAltFt: null,
                     notes: 'Straight veneer butt, clean trunk',
                     photo: ''
                 },
@@ -884,6 +915,8 @@
                     height: 24,
                     lat: 42.4428,
                     lng: -76.4995,
+                    gpsAccM: null,
+                    gpsAltFt: null,
                     notes: 'Felled cleanly along skid trail',
                     photo: ''
                 }
@@ -938,29 +971,39 @@
         let leafletMap = null;
         let mapMarkersLayer = null;
         let mapBoundaryLayer = null;
+        let mapUserLayer = null;
+        let mapWatchId = null;
+        let lastUserGps = null;
         let tempTreePhoto = '';
         let tempLogPhoto = '';
         let pendingDeleteItem = null;
+        let syncDebounceTimer = null;
 
-        // ==================== PERSISTENCE ====================
+        // ==================== STORAGE & SYNC ====================
         function loadState() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    state = {
-                        ...state,
-                        ...parsed,
-                        speciesPrices: parsed.speciesPrices || { ...DEFAULT_SPECIES_PRICES },
-                        stands: parsed.stands || ['North Ridge', 'Creek Bottom'],
-                        stacks: parsed.stacks || ['Air Dry Stack A', 'Air Dry Stack B'],
-                        blades: parsed.blades && parsed.blades.length ? parsed.blades : state.blades,
-                        engineHours: parsed.engineHours !== undefined ? parsed.engineHours : 0,
-                        maintenanceLogs: parsed.maintenanceLogs || []
-                    };
+                    state = { ...state, ...parsed };
+                    if (!state.speciesPrices || Object.keys(state.speciesPrices).length === 0) {
+                        state.speciesPrices = { ...DEFAULT_SPECIES_PRICES };
+                    }
+                    if (!Array.isArray(state.stands) || state.stands.length === 0) {
+                        state.stands = ['North Ridge', 'Creek Bottom'];
+                    }
+                    if (!Array.isArray(state.stacks) || state.stacks.length === 0) {
+                        state.stacks = ['Air Dry Stack A', 'Air Dry Stack B'];
+                    }
+                    if (!Array.isArray(state.blades) || state.blades.length === 0) {
+                        state.blades = [{ id: 'blade-1', name: 'Wood-Mizer 10° #1', bfCut: 0, strikes: 0, active: true }];
+                    }
+                    if (!Array.isArray(state.maintenanceLogs)) {
+                        state.maintenanceLogs = [];
+                    }
                 }
             } catch (e) {
-                console.warn('Could not load saved state:', e);
+                console.error('Failed to load state', e);
             }
         }
 
@@ -968,28 +1011,72 @@
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
             } catch (e) {
-                showToast('Storage full — remove old photos if needed.');
+                showToast('Storage full — consider clearing old photos');
             }
+            updateSyncStatusUI();
             if (!skipAutoSync && state.appsScriptUrl) {
-                syncToGoogleSheet(true);
+                clearTimeout(syncDebounceTimer);
+                syncDebounceTimer = setTimeout(() => syncToGoogleSheet(true), 1200);
             }
         }
 
-        // ==================== NAVIGATION & MODALS ====================
-        function switchView(viewName) {
-            currentView = viewName;
+        // ==================== FORMULAS & SCALING ====================
+        function calculateLogScale(sedInches, lengthFeet, rule) {
+            const D = parseFloat(sedInches) || 0;
+            const L = parseFloat(lengthFeet) || 0;
+            if (D < 4 || L < 2) return 0;
+
+            if (rule === 'Doyle') {
+                return Math.max(0, Math.round(Math.pow(D - 4, 2) * (L / 16)));
+            }
+            if (rule === 'Scribner') {
+                return Math.max(0, Math.round((0.79 * D * D - 2 * D - 4) * (L / 16)));
+            }
+            const segs = L / 4;
+            let total = 0;
+            for (let i = 0; i < segs; i++) {
+                const dSeg = D + i * 0.5;
+                total += (0.199 * dSeg * dSeg) - (0.642 * dSeg);
+            }
+            return Math.max(0, Math.round(total));
+        }
+
+        function estimateStandingTreeBF(dbh, merchHeight) {
+            const d = parseFloat(dbh) || 0;
+            const h = parseFloat(merchHeight) || 0;
+            if (d < 8 || h < 8) return 0;
+            const topDib = Math.max(6, d * 0.72);
+            return calculateLogScale(topDib, h, state.defaultRule || 'Int 1/4');
+        }
+
+        // ==================== NAVIGATION & UI ====================
+        function switchView(view) {
+            currentView = view;
             ['woods', 'map', 'yard', 'sawing', 'stock'].forEach(v => {
-                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
-                const navBtn = document.getElementById(`nav-${v}`);
-                if (v === viewName) {
-                    navBtn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-400 bg-slate-800/80 font-bold';
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+                const btn = document.getElementById(`nav-${v}`);
+                if (v === view) {
+                    btn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-400 bg-slate-800/80 font-bold';
                 } else {
-                    navBtn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium';
+                    btn.className = 'relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 hover:text-slate-200 font-medium';
                 }
             });
-            renderAll();
-            if (viewName === 'map') {
+            if (view === 'map') {
                 setTimeout(initOrRefreshMap, 60);
+            }
+            renderAll();
+        }
+
+        function renderAll() {
+            document.getElementById('header-property-name').textContent = state.propertyName || 'Cupstone';
+            renderWoods();
+            renderLogs();
+            renderSawing();
+            renderStock();
+            updateBladeAlertIndicators();
+            updateMaintenancePill();
+            if (currentView === 'map') {
+                initOrRefreshMap();
             }
         }
 
@@ -1006,73 +1093,25 @@
             t.textContent = msg;
             t.classList.remove('opacity-0');
             clearTimeout(t._timer);
-            t._timer = setTimeout(() => t.classList.add('opacity-0'), 2400);
-        }
-
-        // ==================== LOG SCALING FORMULAS ====================
-        function calculateLogScale(sed, lengthFt, rule) {
-            const d = parseFloat(sed) || 0;
-            const l = parseFloat(lengthFt) || 0;
-            if (d <= 0 || l <= 0) return 0;
-
-            if (rule === 'Doyle') {
-                if (d <= 4) return 0;
-                return Math.max(0, Math.round(Math.pow(d - 4, 2) * (l / 16)));
-            }
-            if (rule === 'Scribner') {
-                return Math.max(0, Math.round((0.79 * d * d - 2 * d - 4) * (l / 16)));
-            }
-            // International 1/4-inch rule (standard 4-ft cylinder increments + 0.5" taper per 4 ft)
-            const sections = l / 4;
-            let total = 0;
-            for (let i = 0; i < sections; i++) {
-                const di = d + i * 0.5;
-                total += 0.22 * di * di - 0.71 * di;
-            }
-            return Math.max(0, Math.round(total * 0.905));
-        }
-
-        function estimateStandingTreeBF(dbh, heightFt) {
-            const d = parseFloat(dbh) || 0;
-            const h = parseFloat(heightFt) || 0;
-            if (d < 8 || h < 8) return 0;
-            const avgSed = Math.max(6, d * 0.78);
-            return calculateLogScale(avgSed, h, state.defaultRule || 'Int 1/4');
-        }
-
-        function renderAll() {
-            document.getElementById('header-property-name').textContent = state.propertyName || 'Cupstone';
-            renderWoods();
-            renderLogs();
-            renderSawing();
-            renderStock();
-            updateBladeAlertIndicators();
-            updateMaintenancePill();
+            t._timer = setTimeout(() => t.classList.add('opacity-0'), 2600);
         }
 
         function populateSpeciesAndStandSelects() {
             const speciesKeys = Object.keys(state.speciesPrices);
-            ['tree-species', 'log-species', 'stock-species'].forEach(selId => {
-                const el = document.getElementById(selId);
-                if (!el) return;
-                const prev = el.value;
-                el.innerHTML = speciesKeys.map(sp => `<option value="${sp}">${sp}</option>`).join('');
-                if (prev && speciesKeys.includes(prev)) el.value = prev;
+            const speciesOpts = speciesKeys.map(s => `<option value="${s}">${s}</option>`).join('');
+            ['tree-species', 'log-species', 'stock-species'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = speciesOpts;
             });
 
+            const standOpts = state.stands.map(st => `<option value="${st}">${st}</option>`).join('');
             const treeStandEl = document.getElementById('tree-stand');
-            if (treeStandEl) {
-                const prev = treeStandEl.value;
-                treeStandEl.innerHTML = state.stands.map(st => `<option value="${st}">${st}</option>`).join('');
-                if (prev && state.stands.includes(prev)) treeStandEl.value = prev;
-            }
+            if (treeStandEl) treeStandEl.innerHTML = standOpts;
 
-            ['cut-stack', 'slab-stack', 'stock-stack'].forEach(selId => {
-                const el = document.getElementById(selId);
-                if (!el) return;
-                const prev = el.value;
-                el.innerHTML = state.stacks.map(st => `<option value="${st}">${st}</option>`).join('');
-                if (prev && state.stacks.includes(prev)) el.value = prev;
+            const stackOpts = state.stacks.map(st => `<option value="${st}">${st}</option>`).join('');
+            ['cut-stack', 'slab-stack', 'stock-stack'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.innerHTML = stackOpts;
             });
         }
 
@@ -1080,8 +1119,8 @@
         function renderWoods() {
             const standing = state.trees.filter(t => t.status === 'Standing');
             const felled = state.trees.filter(t => t.status === 'Felled');
-            const standingBf = standing.reduce((s, t) => s + estimateStandingTreeBF(t.dbh, t.height), 0);
-            const felledBf = felled.reduce((s, t) => s + estimateStandingTreeBF(t.dbh, t.height), 0);
+            const standingBf = standing.reduce((sum, t) => sum + estimateStandingTreeBF(t.dbh, t.height), 0);
+            const felledBf = felled.reduce((sum, t) => sum + estimateStandingTreeBF(t.dbh, t.height), 0);
 
             document.getElementById('woods-stat-standing').textContent = standing.length;
             document.getElementById('woods-stat-standing-bf').textContent = `${standingBf.toLocaleString()} BF est.`;
@@ -1089,12 +1128,11 @@
             document.getElementById('woods-stat-felled-bf').textContent = `${felledBf.toLocaleString()} BF est.`;
             document.getElementById('woods-stat-bucked').textContent = state.logs.length;
 
-            // Stand Filter Pills
-            const filterContainer = document.getElementById('woods-stand-filters');
+            const filtersEl = document.getElementById('woods-stand-filters');
             const pills = ['ALL', ...state.stands];
-            filterContainer.innerHTML = pills.map(st => {
+            filtersEl.innerHTML = pills.map(st => {
                 const active = woodsStandFilter === st;
-                return `<button type="button" onclick="woodsStandFilter='${st.replace(/'/g, "\\'")}';renderWoods();" class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 ${active ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 border border-slate-800 text-slate-300'}">${st === 'ALL' ? 'All Stands' : st}</button>`;
+                return `<button type="button" onclick="setWoodsFilter('${st.replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${active ? 'bg-amber-500 text-slate-950' : 'bg-slate-900 border border-slate-800 text-slate-300'}">${st === 'ALL' ? 'All Stands' : st}</button>`;
             }).join('');
 
             const filtered = woodsStandFilter === 'ALL'
@@ -1103,17 +1141,22 @@
 
             const listEl = document.getElementById('trees-list');
             if (!filtered.length) {
-                listEl.innerHTML = `<div class="bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">No trees recorded in this stand yet. Tap <strong>+ Mark Tree</strong> to cruise timber.</div>`;
+                listEl.innerHTML = `<div class="bg-slate-900/60 border border-dashed border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">No marked trees in this stand yet. Tap <strong>+ Mark Tree</strong> while cruising.</div>`;
                 return;
             }
 
             listEl.innerHTML = filtered.map(t => {
                 const estBf = estimateStandingTreeBF(t.dbh, t.height);
-                const badgeClass = t.status === 'Standing'
+                const badgeColor = t.status === 'Standing'
                     ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                     : t.status === 'Felled'
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                         : 'bg-sky-500/20 text-sky-300 border-sky-500/30';
+                const gpsExtras = [
+                    t.gpsAccM ? `±${Math.round(t.gpsAccM)}m` : '',
+                    t.gpsAltFt !== null && t.gpsAltFt !== undefined ? `${t.gpsAltFt}ft elev` : ''
+                ].filter(Boolean).join(' • ');
+
                 return `
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
                     <div class="flex items-start justify-between gap-2">
@@ -1121,21 +1164,27 @@
                             <div class="flex items-center gap-2">
                                 <span class="text-sm font-extrabold text-white">${t.tag}</span>
                                 <span class="text-xs font-bold text-amber-400">${t.species}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">${t.status}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeColor}">${t.status}</span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-1">${t.stand} &bull; ${t.dbh}" DBH &bull; ${t.height} ft merch &bull; ~${estBf} BF</p>
+                            <p class="text-xs text-slate-400 mt-1">${t.stand} &bull; ${t.dbh}" DBH &bull; ${t.height}' Merch &bull; <strong class="text-slate-200">~${estBf} BF</strong></p>
+                            ${t.lat && t.lng ? `<p class="text-[11px] font-mono text-sky-400/90 mt-1 flex items-center gap-2 flex-wrap"><span>GPS: ${Number(t.lat).toFixed(5)}, ${Number(t.lng).toFixed(5)}${gpsExtras ? ` (${gpsExtras})` : ''}</span><button type="button" onclick="focusTreeOnMap('${t.id}')" class="underline text-sky-300 hover:text-white font-sans font-bold">Map</button></p>` : ''}
                         </div>
-                        <button type="button" onclick="openEditTreeModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold">Edit</button>
+                        <button type="button" onclick="openEditTreeModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-slate-300">Edit</button>
                     </div>
                     ${t.photo ? `<img src="${t.photo}" class="w-full h-32 object-cover rounded-xl border border-slate-800">` : ''}
                     ${t.notes ? `<p class="text-xs text-slate-400 italic">"${t.notes}"</p>` : ''}
                     <div class="flex items-center gap-2 pt-1">
-                        ${t.status === 'Standing' ? `<button type="button" onclick="markTreeFelled('${t.id}')" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs">Fell Tree</button>` : ''}
-                        ${t.status !== 'Bucked' ? `<button type="button" onclick="openBuckingModal('${t.id}')" class="flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-xs">Buck Into Logs</button>` : ''}
+                        ${t.status === 'Standing' ? `<button type="button" onclick="fellTree('${t.id}')" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-xs">Mark Felled</button>` : ''}
+                        ${t.status !== 'Bucked' ? `<button type="button" onclick="openBuckModal('${t.id}')" class="flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold text-xs">Buck Into Logs</button>` : ''}
                         <button type="button" onclick="deleteTree('${t.id}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-950 text-slate-400 hover:text-rose-300 text-xs font-bold">Del</button>
                     </div>
                 </div>`;
             }).join('');
+        }
+
+        function setWoodsFilter(st) {
+            woodsStandFilter = st;
+            renderWoods();
         }
 
         function openAddTreeModal() {
@@ -1146,17 +1195,19 @@
             document.getElementById('tree-status').value = 'Standing';
             document.getElementById('tree-dbh').value = 18;
             document.getElementById('tree-height').value = 32;
-            document.getElementById('tree-lat').value = '';
-            document.getElementById('tree-lng').value = '';
+            document.getElementById('tree-lat').value = lastUserGps ? lastUserGps.lat.toFixed(6) : '';
+            document.getElementById('tree-lng').value = lastUserGps ? lastUserGps.lng.toFixed(6) : '';
+            document.getElementById('tree-gps-acc').value = lastUserGps ? `±${Math.round(lastUserGps.accM)}m (${lastUserGps.accFt}ft)` : '';
+            document.getElementById('tree-gps-alt').value = lastUserGps && lastUserGps.altFt !== null ? `${lastUserGps.altFt} ft` : '';
             document.getElementById('tree-notes').value = '';
             tempTreePhoto = '';
             document.getElementById('tree-photo-preview').classList.add('hidden');
             openModal('modal-tree');
-            captureTreeGPS(true);
+            if (!lastUserGps) captureTreeGPS();
         }
 
-        function openEditTreeModal(treeId) {
-            const t = state.trees.find(x => x.id === treeId);
+        function openEditTreeModal(id) {
+            const t = state.trees.find(x => x.id === id);
             if (!t) return;
             populateSpeciesAndStandSelects();
             document.getElementById('modal-tree-title').textContent = `Edit Tree ${t.tag}`;
@@ -1169,6 +1220,8 @@
             document.getElementById('tree-height').value = t.height;
             document.getElementById('tree-lat').value = t.lat || '';
             document.getElementById('tree-lng').value = t.lng || '';
+            document.getElementById('tree-gps-acc').value = t.gpsAccM ? `±${Math.round(t.gpsAccM)}m (${Math.round(t.gpsAccM * 3.28084)}ft)` : '';
+            document.getElementById('tree-gps-alt').value = t.gpsAltFt !== null && t.gpsAltFt !== undefined ? `${t.gpsAltFt} ft` : '';
             document.getElementById('tree-notes').value = t.notes || '';
             tempTreePhoto = t.photo || '';
             const prev = document.getElementById('tree-photo-preview');
@@ -1181,26 +1234,35 @@
             openModal('modal-tree');
         }
 
-        function captureTreeGPS(silent = false) {
+        function captureTreeGPS() {
             if (!navigator.geolocation) {
-                if (!silent) showToast('GPS not supported on this browser.');
+                showToast('GPS not supported on this browser');
                 return;
             }
             navigator.geolocation.getCurrentPosition(
                 pos => {
-                    document.getElementById('tree-lat').value = pos.coords.latitude.toFixed(6);
-                    document.getElementById('tree-lng').value = pos.coords.longitude.toFixed(6);
-                    if (!silent) showToast('GPS coordinates captured!');
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const accM = pos.coords.accuracy;
+                    const accFt = Math.round(accM * 3.28084);
+                    const altFt = pos.coords.altitude !== null ? Math.round(pos.coords.altitude * 3.28084) : null;
+                    lastUserGps = { lat, lng, accM, accFt, altFt };
+
+                    document.getElementById('tree-lat').value = lat.toFixed(6);
+                    document.getElementById('tree-lng').value = lng.toFixed(6);
+                    document.getElementById('tree-gps-acc').value = `±${Math.round(accM)}m (${accFt}ft)`;
+                    document.getElementById('tree-gps-alt').value = altFt !== null ? `${altFt} ft` : 'N/A';
+                    showToast(`GPS locked (±${Math.round(accM)}m)`);
                 },
-                () => {
-                    if (!silent) showToast('Unable to get GPS fix.');
-                },
-                { enableHighAccuracy: true, timeout: 8000 }
+                () => showToast('Unable to get GPS fix'),
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
         }
 
         function saveTree() {
             const editId = document.getElementById('tree-edit-id').value;
+            const accMatch = document.getElementById('tree-gps-acc').value.match(/±(\d+)m/);
+            const altMatch = document.getElementById('tree-gps-alt').value.match(/(-?\d+)\s*ft/);
             const treeObj = {
                 id: editId || `tree-${Date.now()}`,
                 tag: document.getElementById('tree-tag').value.trim() || `T-${101 + state.trees.length}`,
@@ -1211,10 +1273,11 @@
                 height: parseFloat(document.getElementById('tree-height').value) || 24,
                 lat: parseFloat(document.getElementById('tree-lat').value) || null,
                 lng: parseFloat(document.getElementById('tree-lng').value) || null,
+                gpsAccM: accMatch ? parseFloat(accMatch[1]) : null,
+                gpsAltFt: altMatch ? parseInt(altMatch[1], 10) : null,
                 notes: document.getElementById('tree-notes').value.trim(),
                 photo: tempTreePhoto
             };
-
             if (editId) {
                 const idx = state.trees.findIndex(x => x.id === editId);
                 if (idx >= 0) state.trees[idx] = treeObj;
@@ -1224,68 +1287,58 @@
             saveState();
             closeModal('modal-tree');
             renderAll();
-            if (currentView === 'map') initOrRefreshMap();
             showToast(`Saved tree ${treeObj.tag}`);
         }
 
-        function markTreeFelled(treeId) {
-            const t = state.trees.find(x => x.id === treeId);
+        function fellTree(id) {
+            const t = state.trees.find(x => x.id === id);
             if (!t) return;
             t.status = 'Felled';
             saveState();
             renderAll();
-            if (currentView === 'map') initOrRefreshMap();
             showToast(`${t.tag} marked Felled`);
         }
 
-        function deleteTree(treeId) {
-            state.trees = state.trees.filter(x => x.id !== treeId);
+        function deleteTree(id) {
+            state.trees = state.trees.filter(x => x.id !== id);
             saveState();
             renderAll();
-            if (currentView === 'map') initOrRefreshMap();
-            showToast('Tree removed');
+            showToast('Tree deleted');
         }
 
         // ==================== BUCKING OPTIMIZER ====================
-        function openBuckingModal(treeId) {
+        function openBuckModal(treeId) {
             const t = state.trees.find(x => x.id === treeId);
             if (!t) return;
             document.getElementById('buck-tree-id').value = t.id;
-            document.getElementById('buck-tree-summary').innerHTML = `<strong>${t.tag} (${t.species})</strong> &bull; ${t.dbh}" DBH &bull; ${t.height} ft merchantable height`;
+            document.getElementById('buck-tree-summary').innerHTML = `<strong>${t.tag} (${t.species})</strong> &bull; ${t.dbh}" DBH &bull; ${t.height}' Merchantable Height`;
+
             const list = document.getElementById('buck-plan-list');
             list.innerHTML = '';
             const defLen = state.defaultLength || 10;
-            const estButtSed = Math.max(8, Math.round(t.dbh * 0.84));
-            const estTopSed = Math.max(8, estButtSed - 2);
-            addBuckRow(defLen, estButtSed);
-            if (t.height >= defLen * 2) {
-                addBuckRow(defLen, estTopSed);
+            const numLogs = Math.max(1, Math.floor(t.height / defLen));
+            for (let i = 0; i < numLogs; i++) {
+                const estSed = Math.max(8, Math.round(t.dbh * (0.86 - i * 0.08)));
+                addBuckRow(defLen, estSed);
             }
             openModal('modal-buck');
         }
 
-        function addBuckRow(len = state.defaultLength || 10, sed = 14) {
+        function addBuckRow(length = state.defaultLength || 10, sed = 14) {
             const list = document.getElementById('buck-plan-list');
+            const idx = list.children.length + 1;
             const row = document.createElement('div');
-            row.className = 'grid grid-cols-3 gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 buck-row';
+            row.className = 'grid grid-cols-3 gap-2 items-center bg-slate-950 p-2.5 rounded-xl border border-slate-800';
             row.innerHTML = `
+                <span class="text-xs font-bold text-slate-300">Log #${idx}</span>
                 <div>
-                    <label class="block text-[10px] text-slate-400">Length (ft)</label>
-                    <input type="number" value="${len}" class="buck-len w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white">
+                    <label class="block text-[9px] text-slate-500">Length (ft)</label>
+                    <input type="number" class="buck-len w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white" value="${length}">
                 </div>
                 <div>
-                    <label class="block text-[10px] text-slate-400">Small End (in)</label>
-                    <input type="number" value="${sed}" class="buck-sed w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white">
-                </div>
-                <div>
-                    <label class="block text-[10px] text-slate-400">Grade</label>
-                    <select class="buck-grade w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white">
-                        <option value="Prime / #1">Prime / #1</option>
-                        <option value="Veneer">Veneer</option>
-                        <option value="Sawlog #2">Sawlog #2</option>
-                    </select>
-                </div>
-            `;
+                    <label class="block text-[9px] text-slate-500">Small End (in)</label>
+                    <input type="number" class="buck-sed w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-white" value="${sed}">
+                </div>`;
             list.appendChild(row);
         }
 
@@ -1294,38 +1347,35 @@
             const t = state.trees.find(x => x.id === treeId);
             if (!t) return;
 
-            const rows = document.querySelectorAll('.buck-row');
-            const rule = state.defaultRule || 'Int 1/4';
-            const trim = state.trimAllowance !== undefined ? state.trimAllowance : 12;
-
-            rows.forEach((r, idx) => {
+            const rows = document.querySelectorAll('#buck-plan-list > div');
+            let created = 0;
+            rows.forEach(r => {
                 const len = parseFloat(r.querySelector('.buck-len').value) || 10;
                 const sed = parseFloat(r.querySelector('.buck-sed').value) || 12;
-                const grade = r.querySelector('.buck-grade').value;
-                const scaleBf = calculateLogScale(sed, len, rule);
+                const logId = `L-${201 + state.logs.length}`;
                 state.logs.unshift({
-                    id: `L-${201 + state.logs.length}`,
+                    id: logId,
                     treeId: t.id,
                     species: t.species,
                     sed,
                     led: sed + 2,
                     length: len,
-                    trimAllowance: trim,
-                    rule,
-                    grade,
-                    scaleBf,
+                    trimAllowance: state.trimAllowance !== undefined ? state.trimAllowance : 12,
+                    rule: state.defaultRule || 'Int 1/4',
+                    grade: 'Prime / #1',
+                    scaleBf: calculateLogScale(sed, len, state.defaultRule || 'Int 1/4'),
                     status: 'In Yard',
-                    notes: `Bucked from ${t.tag} (Log #${idx + 1})`,
+                    notes: `Bucked from ${t.tag} (${t.stand})`,
                     photo: ''
                 });
+                created++;
             });
 
             t.status = 'Bucked';
             saveState();
             closeModal('modal-buck');
             renderAll();
-            if (currentView === 'map') initOrRefreshMap();
-            showToast(`Bucked ${rows.length} log(s) into Log Yard!`);
+            showToast(`Created ${created} logs in Log Yard!`);
         }
 
         // ==================== MAP VIEW & BOUNDARY UPLOAD ====================
@@ -1340,57 +1390,109 @@
                 }).addTo(leafletMap);
                 mapBoundaryLayer = L.layerGroup().addTo(leafletMap);
                 mapMarkersLayer = L.layerGroup().addTo(leafletMap);
+                mapUserLayer = L.layerGroup().addTo(leafletMap);
             }
 
             leafletMap.invalidateSize();
             mapBoundaryLayer.clearLayers();
             mapMarkersLayer.clearLayers();
+            startLiveMapGPSWatch();
 
-            const bounds = [];
-
-            // Render Property / Stand Boundary if loaded
+            let boundaryLayerRef = null;
             if (state.boundaryGeo) {
-                const geoLayer = L.geoJSON(state.boundaryGeo, {
-                    style: {
-                        color: '#f59e0b',
-                        weight: 2.5,
-                        fillColor: '#f59e0b',
-                        fillOpacity: 0.08
-                    },
-                    onEachFeature: (feat, layer) => {
-                        if (feat.properties) {
-                            const label = feat.properties.Name || feat.properties.name || feat.properties.STAND || feat.properties.Stand || '';
+                try {
+                    boundaryLayerRef = L.geoJSON(state.boundaryGeo, {
+                        style: {
+                            color: '#f59e0b',
+                            weight: 2.5,
+                            fillColor: '#f59e0b',
+                            fillOpacity: 0.12
+                        },
+                        onEachFeature: (feature, layer) => {
+                            const props = feature.properties || {};
+                            const label = props.name || props.Name || props.STAND || props.Stand || props.id || state.boundaryName || 'Boundary';
                             if (label) layer.bindPopup(`<strong>${label}</strong>`);
                         }
-                    }
-                }).addTo(mapBoundaryLayer);
-                if (geoLayer.getBounds && geoLayer.getBounds().isValid()) {
-                    bounds.push(geoLayer.getBounds().getSouthWest());
-                    bounds.push(geoLayer.getBounds().getNorthEast());
+                    }).addTo(mapBoundaryLayer);
+                } catch (e) {
+                    console.error('Error rendering boundaryGeo', e);
                 }
             }
 
-            // Render Standing & Felled Trees ONLY (Bucked trees do not appear on the map)
-            const pinnedTrees = state.trees.filter(t => t.lat && t.lng && t.status !== 'Bucked');
-            pinnedTrees.forEach(t => {
+            const validTrees = state.trees.filter(t => t.lat && t.lng && t.status !== 'Bucked');
+            document.getElementById('map-pin-count').textContent = `${validTrees.length} GPS pins`;
+
+            const bounds = [];
+            validTrees.forEach(t => {
                 const color = t.status === 'Standing' ? '#10b981' : '#f59e0b';
                 const marker = L.circleMarker([t.lat, t.lng], {
-                    radius: 8,
+                    radius: 9,
                     fillColor: color,
                     color: '#020617',
                     weight: 2,
-                    opacity: 1,
                     fillOpacity: 0.95
                 }).addTo(mapMarkersLayer);
-                marker.bindPopup(`<strong>${t.tag} — ${t.species}</strong><br>${t.stand} &bull; ${t.status}<br>${t.dbh}" DBH &bull; ${t.height} ft`);
+                marker.bindPopup(`<strong>${t.tag} — ${t.species}</strong><br/>${t.stand} &bull; ${t.status}<br/>${t.dbh}" DBH &bull; ~${estimateStandingTreeBF(t.dbh, t.height)} BF`);
                 bounds.push([t.lat, t.lng]);
             });
 
-            document.getElementById('map-pin-count').textContent = `${pinnedTrees.length} GPS pin${pinnedTrees.length === 1 ? '' : 's'}`;
-
-            if (bounds.length) {
-                leafletMap.fitBounds(bounds, { padding: [30, 30], maxZoom: 17 });
+            if (boundaryLayerRef && boundaryLayerRef.getBounds().isValid()) {
+                leafletMap.fitBounds(boundaryLayerRef.getBounds(), { padding: [25, 25] });
+            } else if (bounds.length) {
+                leafletMap.fitBounds(bounds, { padding: [40, 40], maxZoom: 17 });
             }
+        }
+
+        function startLiveMapGPSWatch() {
+            if (!navigator.geolocation) {
+                const statusEl = document.getElementById('map-gps-status');
+                if (statusEl) statusEl.textContent = 'GPS unavailable';
+                return;
+            }
+            if (mapWatchId !== null) return;
+
+            mapWatchId = navigator.geolocation.watchPosition(
+                pos => {
+                    const lat = pos.coords.latitude;
+                    const lng = pos.coords.longitude;
+                    const accM = pos.coords.accuracy;
+                    const accFt = Math.round(accM * 3.28084);
+                    const altFt = pos.coords.altitude !== null ? Math.round(pos.coords.altitude * 3.28084) : null;
+                    lastUserGps = { lat, lng, accM, accFt, altFt };
+
+                    const coordsEl = document.getElementById('map-live-coords');
+                    const accEl = document.getElementById('map-live-acc');
+                    const altEl = document.getElementById('map-live-alt');
+                    const statusEl = document.getElementById('map-gps-status');
+                    if (coordsEl) coordsEl.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                    if (accEl) accEl.textContent = `±${Math.round(accM)}m (${accFt}ft)`;
+                    if (altEl) altEl.textContent = altFt !== null ? `${altFt} ft` : 'N/A';
+                    if (statusEl) statusEl.textContent = `Live • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+
+                    if (leafletMap && mapUserLayer) {
+                        mapUserLayer.clearLayers();
+                        L.circle([lat, lng], {
+                            radius: accM,
+                            color: '#38bdf8',
+                            fillColor: '#38bdf8',
+                            fillOpacity: 0.14,
+                            weight: 1
+                        }).addTo(mapUserLayer);
+                        L.circleMarker([lat, lng], {
+                            radius: 7,
+                            fillColor: '#38bdf8',
+                            color: '#ffffff',
+                            weight: 2.5,
+                            fillOpacity: 1
+                        }).addTo(mapUserLayer);
+                    }
+                },
+                () => {
+                    const statusEl = document.getElementById('map-gps-status');
+                    if (statusEl) statusEl.textContent = 'GPS signal unavailable';
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+            );
         }
 
         function centerMapOnGPS() {
@@ -1398,18 +1500,61 @@
                 showToast('GPS unavailable');
                 return;
             }
+            if (lastUserGps && leafletMap) {
+                leafletMap.setView([lastUserGps.lat, lastUserGps.lng], 18);
+                return;
+            }
+            const statusEl = document.getElementById('map-gps-status');
+            if (statusEl) statusEl.textContent = 'Acquiring satellite fix...';
             navigator.geolocation.getCurrentPosition(pos => {
-                if (leafletMap) {
-                    leafletMap.setView([pos.coords.latitude, pos.coords.longitude], 17);
-                    L.circleMarker([pos.coords.latitude, pos.coords.longitude], {
+                const lat = pos.coords.latitude;
+                const lng = pos.coords.longitude;
+                const accM = pos.coords.accuracy;
+                const accFt = Math.round(accM * 3.28084);
+                const altFt = pos.coords.altitude !== null ? Math.round(pos.coords.altitude * 3.28084) : null;
+                lastUserGps = { lat, lng, accM, accFt, altFt };
+
+                const coordsEl = document.getElementById('map-live-coords');
+                const accEl = document.getElementById('map-live-acc');
+                const altEl = document.getElementById('map-live-alt');
+                if (coordsEl) coordsEl.textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+                if (accEl) accEl.textContent = `±${Math.round(accM)}m (${accFt}ft)`;
+                if (altEl) altEl.textContent = altFt !== null ? `${altFt} ft` : 'N/A';
+                if (statusEl) statusEl.textContent = `Live • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+
+                if (leafletMap && mapUserLayer) {
+                    mapUserLayer.clearLayers();
+                    L.circle([lat, lng], {
+                        radius: accM,
+                        color: '#38bdf8',
+                        fillColor: '#38bdf8',
+                        fillOpacity: 0.14,
+                        weight: 1
+                    }).addTo(mapUserLayer);
+                    L.circleMarker([lat, lng], {
                         radius: 7,
                         fillColor: '#38bdf8',
                         color: '#ffffff',
-                        weight: 2,
+                        weight: 2.5,
                         fillOpacity: 1
-                    }).addTo(mapMarkersLayer).bindPopup('You are here').openPopup();
+                    }).addTo(mapUserLayer);
+                    leafletMap.setView([lat, lng], 18);
                 }
-            });
+            }, () => {
+                if (statusEl) statusEl.textContent = 'GPS signal unavailable';
+                showToast('Unable to get GPS fix');
+            }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
+        }
+
+        function focusTreeOnMap(treeId) {
+            const t = state.trees.find(x => x.id === treeId);
+            if (!t || !t.lat || !t.lng) return;
+            switchView('map');
+            setTimeout(() => {
+                if (leafletMap) {
+                    leafletMap.setView([t.lat, t.lng], 18);
+                }
+            }, 120);
         }
 
         async function handleBoundaryUpload(e) {
@@ -2536,7 +2681,7 @@
     var srcStand = c.stand || (tr ? tr.stand : "");
     return [c.id, c.logId, srcTag, srcStand, c.species, c.type, c.dims, c.grade, c.stack, c.bf];
   });
-  writeSheet_(ss, "Sawing Tally", ["Cut ID","Log ID","Source Tree","Stand","Species","Type","Dimensions","Grade","Stack","BF"], cutRows);
+  writeSheet_(ss, "Sawing Tally", ["Cut ID","Log ID","Source Tree","Stand","Species","Type","Dimensions","Grade","Stack","Board Feet"], cutRows);
 
   var prices = st.speciesPrices || {};
   var stockRows = [];
@@ -2547,13 +2692,32 @@
     var srcTag = c.treeTag || (tr ? tr.tag : (tId || ""));
     var srcStand = c.stand || (tr ? tr.stand : "");
     var rate = prices[c.species] || 4.00;
-    stockRows.push([c.stack, srcTag, srcStand, c.logId || "", c.species, c.dims, c.bf, rate, Math.round(c.bf * rate * 100) / 100]);
+    stockRows.push([c.stack, srcTag, srcStand, c.logId || "", c.species, c.dims, c.bf, rate, +(c.bf * rate).toFixed(2)]);
   });
   (st.manualStock || []).forEach(function(m) {
     var rate = prices[m.species] || 4.00;
-    stockRows.push([m.stack, "", "", "", m.species, m.dims, m.bf, rate, Math.round(m.bf * rate * 100) / 100]);
+    stockRows.push([m.stack, "", "", "", m.species, m.dims, m.bf, rate, +(m.bf * rate).toFixed(2)]);
   });
   writeSheet_(ss, "Stock & Stacks", ["Stack","Source Tree","Stand","Log ID","Species","Dimensions","Board Feet","Rate ($/BF)","Est Value ($)"], stockRows);
+
+  var maintRows = [];
+  (st.blades || []).forEach(function(b) {
+    maintRows.push(["Bandsaw Blade", b.name, b.bfCut + " BF", (b.strikes || 0) + " strikes", b.active ? "Active on Mill" : "Standby"]);
+  });
+  (st.maintenanceLogs || []).forEach(function(m) {
+    maintRows.push(["Service Action", m.type, m.hours + " hrs", m.date, m.notes || ""]);
+  });
+  writeSheet_(ss, "Mill Maintenance & Blades", ["Record Type","Item / Action","Hours / BF Cut","Date / Strikes","Status / Notes"], maintRows);
+
+  var dbSheet = ss.getSheetByName("_TimberTrack_DB") || ss.insertSheet("_TimberTrack_DB");
+  dbSheet.hideSheet();
+  dbSheet.getRange("A1").setValue(JSON.stringify(st));
+
+  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
   var dbSheet = ss.getSheetByName("_TimberTrack_DB");
   var raw = dbSheet ? dbSheet.getRange("A1").getValue() : "";
   var st = raw ? JSON.parse(raw) : null;
