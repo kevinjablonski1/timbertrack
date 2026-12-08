@@ -335,6 +335,11 @@
                             Finish Log
                         </button>
                     </div>
+                    <div class="pt-1 text-center">
+                        <button type="button" onclick="confirmReturnActiveLogToYard()" class="text-[11px] font-medium text-slate-500 hover:text-slate-300 underline underline-offset-2 transition">
+                            &larr; Return log to yard
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -389,7 +394,11 @@
                 <span class="text-[10px] font-bold mt-0.5">Woods</span>
             </button>
             <button type="button" onclick="switchView('yard')" id="nav-yard" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="8" cy="16" r="3.5"/>
+                    <circle cx="16" cy="16" r="3.5"/>
+                    <circle cx="12" cy="9.5" r="3.5"/>
+                </svg>
                 <span class="text-[10px] font-bold mt-0.5">Log Yard</span>
             </button>
             <button type="button" onclick="switchView('map')" id="nav-map" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-amber-400">
@@ -397,7 +406,10 @@
                 <span class="text-[10px] font-bold mt-0.5">Map</span>
             </button>
             <button type="button" onclick="switchView('sawing')" id="nav-sawing" class="relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"/></svg>
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linejoin="round" d="M12 2.2l1.6 2.9 2.6-2 0.4 3.3 3.2-0.9-0.9 3.2 3.3 0.4-2 2.6 2.9 1.6-2.9 1.6 2 2.6-3.3 0.4 0.9 3.2-3.2-0.9-0.4 3.3-2.6-2-1.6 2.9-1.6-2.9-2.6 2-0.4-3.3-3.2 0.9 0.9-3.2-3.3-0.4 2-2.6-2.9-1.6 2.9-1.6-2-2.6 3.3-0.4-0.9-3.2 3.2 0.9 0.4-3.3 2.6 2z"/>
+                    <circle cx="12" cy="12" r="2.2"/>
+                </svg>
                 <span class="text-[10px] font-bold mt-0.5">Sawing</span>
                 <span id="nav-sawing-dot" class="hidden absolute top-1.5 right-4 w-2 h-2 rounded-full bg-rose-500"></span>
             </button>
@@ -653,13 +665,14 @@
         </div>
     </div>
 
-    <!-- ==================== MODAL: ADD LOG ==================== -->
+    <!-- ==================== MODAL: ADD / EDIT LOG ==================== -->
     <div id="modal-log" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3">
         <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4">
             <div class="flex items-center justify-between">
-                <h3 class="text-base font-extrabold text-white">Add Log to Yard</h3>
+                <h3 id="modal-log-title" class="text-base font-extrabold text-white">Add Log to Yard</h3>
                 <button type="button" onclick="closeModal('modal-log')" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
             </div>
+            <input type="hidden" id="log-edit-id">
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-[11px] font-semibold text-slate-400 mb-1">Log ID</label>
@@ -716,7 +729,7 @@
                 <label class="block text-[11px] font-semibold text-slate-400 mb-1">Notes / Metal Check</label>
                 <input id="log-notes" type="text" placeholder="Scanned clean, butt log..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
             </div>
-            <button type="button" onclick="saveNewLog()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">Save Log to Yard</button>
+            <button type="button" id="log-save-btn" onclick="saveNewLog()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">Save Log to Yard</button>
         </div>
     </div>
 
@@ -1071,6 +1084,18 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: CONFIRM RETURN LOG TO YARD ==================== -->
+    <div id="modal-confirm-return-log" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-sm p-5 space-y-4">
+            <h3 id="confirm-return-log-title" class="text-base font-extrabold text-white">Return Log to Yard?</h3>
+            <p id="confirm-return-log-desc" class="text-xs text-slate-300"></p>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="closeModal('modal-confirm-return-log')" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs">Cancel</button>
+                <button type="button" onclick="executeReturnActiveLogToYard()" class="py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 font-extrabold text-xs transition">Yes, Return</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="toast" class="fixed bottom-20 left-1/2 -translate-x-1/2 bg-slate-800 border border-slate-600 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 z-[70]"></div>
 
@@ -1184,6 +1209,7 @@
         let currentView = 'map';
         let woodsStandFilter = 'ALL';
         let expandedTrees = {};
+        let expandedLogs = {};
         let yardStatusFilter = 'yard';
         let activeSawingLogId = '';
         let sawCutMode = 'dimensional';
@@ -1431,8 +1457,8 @@
                             <p class="text-xs font-bold text-amber-400 mt-1">${t.species} &mdash; ${t.dbh}" DBH &times; ${t.height}' (~${estBf} BF)</p>
                         </div>
                         <div class="flex items-center gap-1">
-                            <button type="button" onclick="openEditTreeModal('${t.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-slate-300">Edit</button>
-                            <button type="button" onclick="deleteTree('${t.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-rose-400">&times;</button>
+                            <button type="button" onclick="openEditTreeModal('${t.id.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-slate-300">Edit</button>
+                            <button type="button" onclick="deleteTree('${t.id.replace(/'/g, "\\'")}')" class="px-2 py-1 rounded-lg bg-slate-800 text-[11px] font-bold text-rose-400">&times;</button>
                         </div>
                     </div>
                     ${isExpanded ? `
@@ -1444,11 +1470,11 @@
                         </div>
                     ` : ''}
                     <div class="flex gap-2 pt-0.5">
-                        <button type="button" onclick="toggleTreeExpanded('${t.id}')" class="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold">
+                        <button type="button" onclick="toggleTreeExpanded('${t.id.replace(/'/g, "\\'")}')" class="px-3 py-2 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs font-bold">
                             ${isExpanded ? 'Hide Details ▲' : `Details${t.photo ? ' + Photo' : ''} ▼`}
                         </button>
-                        ${t.status === 'Standing' ? `<button type="button" onclick="markTreeFelled('${t.id}')" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">Fell Tree</button>` : ''}
-                        ${t.status === 'Felled' ? `<button type="button" onclick="openBuckModal('${t.id}')" class="flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold">Buck Into Logs</button>` : ''}
+                        ${t.status === 'Standing' ? `<button type="button" onclick="markTreeFelled('${t.id.replace(/'/g, "\\'")}')" class="flex-1 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">Fell Tree</button>` : ''}
+                        ${t.status === 'Felled' ? `<button type="button" onclick="openBuckModal('${t.id.replace(/'/g, "\\'")}')" class="flex-1 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-xs font-bold">Buck Into Logs</button>` : ''}
                     </div>
                 </div>`;
             }).join('');
@@ -2168,6 +2194,11 @@
         }
 
         // ==================== VIEW 3: LOG YARD ====================
+        function toggleLogExpanded(logId) {
+            expandedLogs[logId] = !expandedLogs[logId];
+            renderYard();
+        }
+
         function setYardFilter(filter) {
             yardStatusFilter = filter;
             ['yard', 'milled', 'all'].forEach(f => {
@@ -2197,45 +2228,118 @@
                 return;
             }
 
-            listEl.innerHTML = filtered.map(l => {
-                const statusBadge = l.status === 'In Yard'
-                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-                const treeBadge = getSourceTreeLabel(l.treeId);
-                return `
-                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="flex items-center flex-wrap gap-1.5">
-                                <span class="text-sm font-extrabold text-white">${l.id}</span>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge}">${l.status}</span>
-                                <span class="text-[11px] text-slate-400">&bull; ${l.grade}</span>
-                                ${treeBadge ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">Tree ${treeBadge}</span>` : ''}
+            // Group logs by species
+            const speciesGroups = {};
+            filtered.forEach(l => {
+                const sp = l.species || 'Unknown';
+                if (!speciesGroups[sp]) speciesGroups[sp] = [];
+                speciesGroups[sp].push(l);
+            });
+
+            const sortedSpecies = Object.keys(speciesGroups).sort((a, b) => a.localeCompare(b));
+
+            listEl.innerHTML = sortedSpecies.map(sp => {
+                const groupLogs = speciesGroups[sp];
+                const groupBf = groupLogs.reduce((s, l) => s + (Number(l.scaleBf) || 0), 0);
+
+                const rowsHtml = groupLogs.map(l => {
+                    const isExpanded = !!expandedLogs[l.id];
+                    const statusBadge = l.status === 'In Yard'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                        : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+                    const treeBadge = getSourceTreeLabel(l.treeId);
+                    const safeLogId = String(l.id).replace(/'/g, "\\'");
+                    return `
+                    <div class="bg-slate-900 border ${isExpanded ? 'border-amber-500/40' : 'border-slate-800'} rounded-2xl overflow-hidden transition">
+                        <div onclick="toggleLogExpanded('${safeLogId}')" class="px-3.5 py-2.5 flex items-center justify-between gap-2 cursor-pointer hover:bg-slate-800/40">
+                            <div class="min-w-0">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    <span class="text-sm font-extrabold text-white">${l.id}</span>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadge}">${l.status}</span>
+                                    <span class="text-[11px] text-slate-400">&bull; ${l.sed}" &times; ${l.length}'</span>
+                                </div>
                             </div>
-                            <p class="text-xs font-bold text-amber-400 mt-1">${l.species} &mdash; ${l.sed}" SED &times; ${l.length}' (${l.scaleBf} BF ${l.rule})</p>
+                            <div class="flex items-center gap-2.5 shrink-0">
+                                <span class="text-xs font-extrabold text-amber-400">${l.scaleBf} BF</span>
+                                <span class="text-[10px] text-slate-400 font-bold">${isExpanded ? '▲' : '▼'}</span>
+                            </div>
                         </div>
-                        <button type="button" onclick="deleteLog('${l.id}')" class="px-2 py-1 rounded-lg bg-slate-800 text-xs font-bold text-rose-400">&times;</button>
+                        ${isExpanded ? `
+                            <div class="px-3.5 pb-3.5 pt-2.5 border-t border-slate-800/80 space-y-2.5 bg-slate-950/40">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center flex-wrap gap-1.5 text-[11px] text-slate-300">
+                                        <span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 font-semibold">${l.grade}</span>
+                                        <span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 font-semibold">${l.rule}</span>
+                                        ${l.led ? `<span class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 font-semibold">LED ${l.led}"</span>` : ''}
+                                        ${treeBadge ? `<span class="px-2 py-0.5 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30 font-bold">Tree ${treeBadge}</span>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1 shrink-0">
+                                        <button type="button" onclick="openEditLogModal('${safeLogId}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200">Edit</button>
+                                        <button type="button" onclick="deleteLog('${safeLogId}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-rose-400">&times;</button>
+                                    </div>
+                                </div>
+                                ${l.notes ? `<p class="text-xs text-slate-400">${l.notes}</p>` : ''}
+                                ${l.photo ? `<img src="${l.photo}" class="h-28 w-full object-cover rounded-xl border border-slate-800">` : ''}
+                                ${l.status === 'In Yard' ? `
+                                    <button type="button" onclick="sendLogToSawmill('${safeLogId}')" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                                        Load Onto Sawmill &rarr;
+                                    </button>` : ''}
+                            </div>
+                        ` : ''}
+                    </div>`;
+                }).join('');
+
+                return `
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between px-1 pt-1">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-amber-400">${sp}</h3>
+                        <span class="text-[11px] font-bold text-slate-400">${groupLogs.length} ${groupLogs.length === 1 ? 'log' : 'logs'} &bull; ${groupBf.toLocaleString()} BF</span>
                     </div>
-                    ${l.notes ? `<p class="text-xs text-slate-400">${l.notes}</p>` : ''}
-                    ${l.photo ? `<img src="${l.photo}" class="h-28 w-full object-cover rounded-xl border border-slate-800">` : ''}
-                    ${l.status === 'In Yard' ? `
-                        <button type="button" onclick="sendLogToSawmill('${l.id}')" class="w-full py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-bold">
-                            Load Onto Sawmill &rarr;
-                        </button>` : ''}
+                    <div class="space-y-2">${rowsHtml}</div>
                 </div>`;
             }).join('');
         }
 
         function openAddLogModal() {
+            document.getElementById('modal-log-title').textContent = 'Add Log to Yard';
+            document.getElementById('log-save-btn').textContent = 'Save Log to Yard';
+            document.getElementById('log-edit-id').value = '';
             document.getElementById('log-id-input').value = `L-${201 + state.logs.length}`;
             populateSelect('log-species', Object.keys(state.speciesPrices));
             document.getElementById('log-sed').value = 14;
             document.getElementById('log-led').value = 16;
             document.getElementById('log-length').value = state.defaultLength || 10;
             document.getElementById('log-rule').value = state.defaultRule || 'Int 1/4';
+            document.getElementById('log-grade').value = 'Prime / #1';
             document.getElementById('log-notes').value = '';
             tempLogPhoto = '';
             document.getElementById('log-photo-preview').classList.add('hidden');
+            previewLogScale();
+            openModal('modal-log');
+        }
+
+        function openEditLogModal(id) {
+            const l = state.logs.find(x => x.id === id);
+            if (!l) return;
+            document.getElementById('modal-log-title').textContent = `Edit Log ${l.id}`;
+            document.getElementById('log-save-btn').textContent = 'Save Changes';
+            document.getElementById('log-edit-id').value = l.id;
+            document.getElementById('log-id-input').value = l.id;
+            populateSelect('log-species', Object.keys(state.speciesPrices), l.species);
+            document.getElementById('log-sed').value = l.sed;
+            document.getElementById('log-led').value = l.led || l.sed;
+            document.getElementById('log-length').value = l.length;
+            document.getElementById('log-rule').value = l.rule || 'Int 1/4';
+            document.getElementById('log-grade').value = l.grade || 'Prime / #1';
+            document.getElementById('log-notes').value = l.notes || '';
+            tempLogPhoto = l.photo || '';
+            const prev = document.getElementById('log-photo-preview');
+            if (tempLogPhoto) {
+                prev.src = tempLogPhoto;
+                prev.classList.remove('hidden');
+            } else {
+                prev.classList.add('hidden');
+            }
             previewLogScale();
             openModal('modal-log');
         }
@@ -2249,12 +2353,48 @@
         }
 
         function saveNewLog() {
+            const editId = document.getElementById('log-edit-id').value;
             const sed = Number(document.getElementById('log-sed').value) || 12;
             const led = Number(document.getElementById('log-led').value) || sed + 2;
             const length = Number(document.getElementById('log-length').value) || 10;
             const rule = document.getElementById('log-rule').value;
+            const newId = document.getElementById('log-id-input').value.trim() || `L-${201 + state.logs.length}`;
+
+            if (editId) {
+                const idx = state.logs.findIndex(l => l.id === editId);
+                if (idx >= 0) {
+                    const existing = state.logs[idx];
+                    state.logs[idx] = {
+                        ...existing,
+                        id: newId,
+                        species: document.getElementById('log-species').value,
+                        sed,
+                        led,
+                        length,
+                        rule,
+                        grade: document.getElementById('log-grade').value,
+                        scaleBf: calculateLogScale(sed, length, rule),
+                        notes: document.getElementById('log-notes').value.trim(),
+                        photo: tempLogPhoto
+                    };
+                    if (newId !== editId) {
+                        state.cuts.forEach(c => { if (c.logId === editId) c.logId = newId; });
+                        if (activeSawingLogId === editId) activeSawingLogId = newId;
+                        if (expandedLogs[editId]) {
+                            expandedLogs[newId] = true;
+                            delete expandedLogs[editId];
+                        }
+                    }
+                    saveState();
+                    closeModal('modal-log');
+                    renderAll();
+                    showToast(`Log ${newId} updated!`);
+                }
+                return;
+            }
+
             const logObj = {
-                id: document.getElementById('log-id-input').value.trim() || `L-${201 + state.logs.length}`,
+                id: newId,
                 treeId: '',
                 species: document.getElementById('log-species').value,
                 sed,
@@ -2278,6 +2418,29 @@
         function sendLogToSawmill(logId) {
             activeSawingLogId = logId;
             switchView('sawing');
+        }
+
+        function confirmReturnActiveLogToYard() {
+            const log = state.logs.find(l => l.id === activeSawingLogId);
+            if (!log) {
+                switchView('yard');
+                return;
+            }
+            document.getElementById('confirm-return-log-title').textContent = `Return ${log.id} to Log Yard?`;
+            document.getElementById('confirm-return-log-desc').textContent = `Take ${log.id} (${log.species}, ${log.scaleBf} BF) off the headrig and return to the Log Yard?`;
+            openModal('modal-confirm-return-log');
+        }
+
+        function executeReturnActiveLogToYard() {
+            const log = state.logs.find(l => l.id === activeSawingLogId);
+            closeModal('modal-confirm-return-log');
+            if (!log) {
+                switchView('yard');
+                return;
+            }
+            activeSawingLogId = '';
+            switchView('yard');
+            showToast(`Returned ${log.id} to Log Yard`);
         }
 
         // ==================== VIEW 4: SAWING STATION ====================
@@ -3316,7 +3479,12 @@
                 stockRows,
                 maintenanceRows,
                 photos,
-                fullStateJson: JSON.stringify({ ...state, trees: state.trees.map(t => ({ ...t, photo: '' })), logs: state.logs.map(l => ({ ...l, photo: '' })) })
+                fullStateJson: JSON.stringify({
+                    ...state,
+                    boundaryGeo: null,
+                    trees: state.trees.map(t => ({ ...t, photo: '' })),
+                    logs: state.logs.map(l => ({ ...l, photo: '' }))
+                })
             };
         }
 
@@ -3428,7 +3596,15 @@
 
   var dbSheet = ss.getSheetByName("_TimberTrack_DB") || ss.insertSheet("_TimberTrack_DB");
   dbSheet.clear();
-  dbSheet.getRange(1, 1).setValue(data.fullStateJson || "{}");
+  var rawJson = data.fullStateJson || "{}";
+  var chunkSize = 45000;
+  var chunks = [];
+  for (var i = 0; i < rawJson.length; i += chunkSize) {
+    chunks.push([rawJson.substring(i, i + chunkSize)]);
+  }
+  if (chunks.length > 0) {
+    dbSheet.getRange(1, 1, chunks.length, 1).setValues(chunks);
+  }
   dbSheet.hideSheet();
 
   if (data.photos && data.photos.length > 0) {
@@ -3449,7 +3625,14 @@
 function doGet(e) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var dbSheet = ss.getSheetByName("_TimberTrack_DB");
-  var raw = dbSheet ? dbSheet.getRange(1, 1).getValue() : "";
+  var lastRow = dbSheet ? dbSheet.getLastRow() : 0;
+  var raw = "";
+  if (lastRow > 0) {
+    var vals = dbSheet.getRange(1, 1, lastRow, 1).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      raw += vals[i][0];
+    }
+  }
   var parsed = raw ? JSON.parse(raw) : null;
   return ContentService.createTextOutput(JSON.stringify({ state: parsed })).setMimeType(ContentService.MimeType.JSON);
 }
