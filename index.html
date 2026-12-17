@@ -689,7 +689,10 @@
                     </select>
                 </div>
                 <div>
-                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">Log Grade</label>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-[11px] font-semibold text-slate-400">Log Grade</label>
+                        <button type="button" onclick="openModal('modal-log-grade-help')" title="Log Grade Definitions" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 border border-slate-700 transition">?</button>
+                    </div>
                     <select id="log-grade" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
                         <option value="Veneer">Veneer</option>
                         <option value="Prime / #1" selected>Prime / #1</option>
@@ -1041,6 +1044,22 @@
                 <p><strong class="text-emerald-300">Download Excel (5 Tabs):</strong> Exports an offline <code class="text-white">.xls</code> workbook containing the exact same five structured tables directly to your device.</p>
                 <p><strong class="text-slate-200">Apps Script Code:</strong> Displays the Google Apps Script backend code you paste into your Google Sheet's <em>Extensions &rarr; Apps Script</em> editor.</p>
                 <p><strong class="text-rose-300">Clear All Test Data:</strong> Wipes sample/test trees, logs, cuts, and stock on this phone so you can start fresh.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: LOG GRADE DEFINITIONS ==================== -->
+    <div id="modal-log-grade-help" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md max-h-[85vh] overflow-y-auto p-5 space-y-3 text-xs text-slate-300">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white">Log Grade Definitions</h3>
+                <button type="button" onclick="closeModal('modal-log-grade-help')" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+            </div>
+            <div class="space-y-2.5 leading-relaxed">
+                <p><strong class="text-emerald-400">Veneer:</strong> Highest quality. Straight, sound, and virtually free of knots, seams, rot, or stain on all 4 faces. Typically 14&ndash;16"+ small end diameter (SED) with centered pith.</p>
+                <p><strong class="text-amber-400">Prime / #1:</strong> High-grade sawlog. Minimum ~12&ndash;13"+ SED, straight, with at least 3 clear faces (or 10'+ clear cutting lengths) and minimal end defect or sweep.</p>
+                <p><strong class="text-sky-300">Sawlog #2:</strong> Standard millable log. Typically 10"+ SED with at least 2 clear faces, moderate knots, slight sweep, or small heart defect. Good for #1/#2 Common lumber and framing.</p>
+                <p><strong class="text-slate-200">Low Grade / Pallet:</strong> Lower-yield log with heavy knots, sweep, crook, stain, or rot. Best suited for cants, blocking, trailer decking, pallet stock, or firewood.</p>
             </div>
         </div>
     </div>
