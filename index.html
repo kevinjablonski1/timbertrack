@@ -894,6 +894,91 @@
         </div>
     </div>
 
+    <!-- ==================== MODAL: EDIT / MOVE STOCK ENTRY ==================== -->
+    <div id="modal-edit-stock" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-extrabold text-white">Edit / Move Lumber Entry</h3>
+                <button type="button" onclick="closeModal('modal-edit-stock')" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+            </div>
+            <input type="hidden" id="edit-stock-source">
+            <input type="hidden" id="edit-stock-id">
+            <input type="hidden" id="edit-stock-orig-qty">
+            <input type="hidden" id="edit-stock-orig-bf">
+
+            <!-- Two-Tab Switcher: Edit vs Move -->
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <button type="button" id="edit-stock-tab-edit" onclick="setEditStockTab('edit')" class="py-2 rounded-lg text-xs font-extrabold bg-amber-500 text-slate-950 transition">Edit</button>
+                <button type="button" id="edit-stock-tab-move" onclick="setEditStockTab('move')" class="py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition">Move</button>
+            </div>
+
+            <!-- TAB 1: EDIT -->
+            <div id="edit-stock-panel-edit" class="space-y-3.5">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Species</label>
+                        <select id="edit-stock-species" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white"></select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Quantity (boards)</label>
+                        <input id="edit-stock-qty" type="number" step="1" min="1" oninput="onEditStockQtyChange()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Dimensions Label</label>
+                        <input id="edit-stock-dims" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Board Feet (BF)</label>
+                        <input id="edit-stock-bf" type="number" step="0.1" min="0.1" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Owner</label>
+                        <input id="edit-stock-owner" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Date Stickered / Stacked</label>
+                        <input id="edit-stock-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button type="button" onclick="saveEditedStockItem()" class="py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">Save Changes</button>
+                    <button type="button" onclick="deleteCurrentEditedStockItem()" class="py-3 rounded-xl bg-rose-950/70 hover:bg-rose-900/70 border border-rose-800/60 text-rose-300 font-bold text-sm">Delete Entry</button>
+                </div>
+            </div>
+
+            <!-- TAB 2: MOVE -->
+            <div id="edit-stock-panel-move" class="hidden space-y-3.5">
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+                    <p id="move-stock-summary" class="font-bold text-white"></p>
+                    <p class="text-[11px] text-slate-400">Move the full batch or split off part of it—any remaining boards stay in the current stack.</p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Qty to Move</label>
+                        <input id="move-stock-qty" type="number" step="1" min="1" oninput="updateMoveStockPreview()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Move Date</label>
+                        <input id="move-stock-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">Destination Stack / Storage</label>
+                    <select id="edit-stock-stack" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white"></select>
+                </div>
+                <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">Preview:</span>
+                    <span id="move-stock-preview" class="font-extrabold text-amber-400"></span>
+                </div>
+                <button type="button" onclick="executeMoveStockItem()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm">Move Selected Boards</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MODAL: SETTINGS ==================== -->
     <div id="modal-settings" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3">
         <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-5">
@@ -3025,15 +3110,20 @@
                                 </p>
                                 <div class="mt-0.5">${mcBadge}</div>
                             </div>
-                            <button type="button" onclick="openMoistureModal('${st.replace(/'/g, "\\'")}', '${cKey.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold">
+                            <button type="button" onclick="openMoistureModal('${st.replace(/'/g, "\\'")}', '${cKey.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold">+ % MC</button>
+                        </div>
                         <div class="space-y-1.5 pt-1 border-t border-slate-800/70">
                             ${cItems.map(item => `
-                                <div class="flex items-start justify-between gap-2 text-xs py-0.5">
+                                <div class="flex items-start justify-between gap-2 text-xs py-1 border-b border-slate-800/40 last:border-0">
                                     <div class="min-w-0">
                                         <p class="text-slate-200 font-semibold">${item.species} &bull; ${item.dims}</p>
                                         <p class="text-[10px] text-slate-400 truncate">Owner: <span class="text-amber-300 font-semibold">${item.owner}</span> &bull; Log: ${item.logId} &bull; Tree: ${item.treeTag} (${item.stand})</p>
                                     </div>
-                                    <span class="font-bold text-slate-200 shrink-0">${item.bf.toFixed(1)} BF</span>
+                                    <div class="flex items-center gap-1.5 shrink-0">
+                                        <span class="font-bold text-slate-200">${item.bf.toFixed(1)} BF</span>
+                                        <button type="button" onclick="openEditStockModal('${item.source}', '${item.id.replace(/'/g, "\\'")}')" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold">Edit</button>
+                                        <button type="button" onclick="confirmDeleteStockItem('${item.source}', '${item.id.replace(/'/g, "\\'")}')" class="px-1.5 py-0.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 text-rose-300 text-[10px] font-bold">&times;</button>
+                                    </div>
                                 </div>
                             `).join('')}
                         </div>
@@ -3073,69 +3163,215 @@
             if (movedCount > 0) {
                 saveState();
                 renderAll();
-                showToast(`Moved ${movedBf.toFixed(1)} BF (${categoryName}) -> ${targetStack}`);
+                showToast(`Stacked ${movedCount} entries (${movedBf.toFixed(1)} BF) into ${targetStack}`);
             }
         }
 
-        function openMoistureModal(stackName, cohortKey) {
-            document.getElementById('mc-stack-name').value = stackName;
-            document.getElementById('mc-cohort-key').value = cohortKey;
-            document.getElementById('mc-modal-subtitle').textContent = `${stackName} • Stacked ${cohortKey}`;
-            document.getElementById('mc-date-input').value = new Date().toISOString().slice(0, 10);
-            document.getElementById('mc-notes-input').value = '';
-            const latest = getLatestMoisture(stackName, cohortKey);
-            document.getElementById('mc-reading-input').value = latest ? latest.mc : 14.0;
-            renderMoistureHistory(stackName, cohortKey);
-            openModal('modal-moisture');
+        function parseStockQtyAndBaseDims(item, source) {
+            const rawDims = (source === 'manual' ? (item.dims || '') : (item.dimsLabel || '')).trim();
+            const match = rawDims.match(/^(\d+)x\s+(.*)$/i);
+            const qty = Math.max(1, Number(item.qty) || (match ? Number(match[1]) : 1));
+            const baseDims = match ? match[2] : rawDims;
+            return { qty, baseDims };
         }
 
-        function renderMoistureHistory(stackName, cohortKey) {
-            const history = state.moistureLogs.filter(m => m.stack === stackName && m.cohortKey === cohortKey);
-            const listEl = document.getElementById('mc-history-list');
-            if (!history.length) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500">No readings recorded for this batch yet.</p>`;
+        function formatStockDimsWithQty(qty, baseDims) {
+            const cleanBase = String(baseDims || '').replace(/^\d+x\s+/i, '').trim();
+            return `${qty > 1 ? qty + 'x ' : ''}${cleanBase}`;
+        }
+
+        function setEditStockTab(tab) {
+            const isEdit = tab === 'edit';
+            document.getElementById('edit-stock-panel-edit').classList.toggle('hidden', !isEdit);
+            document.getElementById('edit-stock-panel-move').classList.toggle('hidden', isEdit);
+            document.getElementById('edit-stock-tab-edit').className = `py-2 rounded-lg text-xs transition ${isEdit ? 'font-extrabold bg-amber-500 text-slate-950' : 'font-bold text-slate-400 hover:text-slate-200'}`;
+            document.getElementById('edit-stock-tab-move').className = `py-2 rounded-lg text-xs transition ${!isEdit ? 'font-extrabold bg-sky-500 text-slate-950' : 'font-bold text-slate-400 hover:text-slate-200'}`;
+            if (!isEdit) updateMoveStockPreview();
+        }
+
+        function onEditStockQtyChange() {
+            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
+            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
+            const newQty = Math.max(1, Number(document.getElementById('edit-stock-qty').value) || 1);
+            const dimsInput = document.getElementById('edit-stock-dims');
+            const baseDims = dimsInput.value.replace(/^\d+x\s+/i, '').trim();
+            dimsInput.value = formatStockDimsWithQty(newQty, baseDims);
+            if (origBf > 0) {
+                const perBoard = origBf / origQty;
+                document.getElementById('edit-stock-bf').value = Number((perBoard * newQty).toFixed(1));
+            }
+        }
+
+        function updateMoveStockPreview() {
+            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
+            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
+            const moveInput = document.getElementById('move-stock-qty');
+            let moveQty = Math.round(Number(moveInput.value) || 1);
+            if (moveQty < 1) moveQty = 1;
+            if (moveQty > origQty) moveQty = origQty;
+            const remQty = origQty - moveQty;
+            const moveBf = Number(((origBf / origQty) * moveQty).toFixed(1));
+            const remBf = Math.max(0, Number((origBf - moveBf).toFixed(1)));
+            const previewEl = document.getElementById('move-stock-preview');
+            if (remQty === 0) {
+                previewEl.textContent = `Moving all ${moveQty} (${moveBf} BF)`;
+            } else {
+                previewEl.textContent = `Move ${moveQty} (${moveBf} BF) • Keep ${remQty} (${remBf} BF)`;
+            }
+        }
+
+        function openEditStockModal(source, id) {
+            const list = source === 'manual' ? state.manualStock : state.cuts;
+            const item = list.find(x => x.id === id);
+            if (!item) return;
+
+            const { qty, baseDims } = parseStockQtyAndBaseDims(item, source);
+            const totalBf = Number(item.bf) || 0;
+
+            document.getElementById('edit-stock-source').value = source;
+            document.getElementById('edit-stock-id').value = id;
+            document.getElementById('edit-stock-orig-qty').value = qty;
+            document.getElementById('edit-stock-orig-bf').value = totalBf;
+
+            populateSelect('edit-stock-species', getSortedSpeciesList(), item.species);
+            document.getElementById('edit-stock-qty').value = qty;
+            document.getElementById('edit-stock-dims').value = source === 'manual' ? (item.dims || '') : (item.dimsLabel || '');
+            document.getElementById('edit-stock-bf').value = totalBf;
+            document.getElementById('edit-stock-owner').value = item.owner || state.propertyName || 'Cupstone';
+            document.getElementById('edit-stock-date').value = item.stackedDate || item.date || new Date().toISOString().slice(0, 10);
+
+            const targetOptions = [...state.stacks];
+            if (!targetOptions.includes('Storage')) targetOptions.push('Storage');
+            if (!targetOptions.includes('Unstacked')) targetOptions.push('Unstacked');
+            populateSelect('edit-stock-stack', targetOptions, item.stack || state.stacks[0]);
+            document.getElementById('move-stock-qty').value = qty;
+            document.getElementById('move-stock-qty').max = qty;
+            document.getElementById('move-stock-date').value = item.stackedDate || item.date || new Date().toISOString().slice(0, 10);
+            document.getElementById('move-stock-summary').textContent = `${item.species} • ${qty}x ${baseDims} (${totalBf.toFixed(1)} BF) in ${item.stack}`;
+
+            setEditStockTab('edit');
+            openModal('modal-edit-stock');
+        }
+
+        function saveEditedStockItem() {
+            const source = document.getElementById('edit-stock-source').value;
+            const id = document.getElementById('edit-stock-id').value;
+            const list = source === 'manual' ? state.manualStock : state.cuts;
+            const item = list.find(x => x.id === id);
+            if (!item) return;
+
+            const newSpecies = document.getElementById('edit-stock-species').value;
+            const newQty = Math.max(1, Math.round(Number(document.getElementById('edit-stock-qty').value) || 1));
+            const newDims = document.getElementById('edit-stock-dims').value.trim();
+            const newBf = Math.max(0.1, Number(document.getElementById('edit-stock-bf').value) || 0);
+            const newOwner = document.getElementById('edit-stock-owner').value.trim() || state.propertyName || 'Cupstone';
+            const newDate = document.getElementById('edit-stock-date').value || new Date().toISOString().slice(0, 10);
+
+            item.species = newSpecies;
+            item.qty = newQty;
+            item.bf = newBf;
+            item.owner = newOwner;
+            item.stackedDate = newDate;
+            if (source === 'manual') {
+                item.dims = newDims;
+                item.date = newDate;
+            } else {
+                item.dimsLabel = newDims;
+            }
+
+            state.lastSpecies = newSpecies;
+            saveState();
+            closeModal('modal-edit-stock');
+            renderAll();
+            showToast(`Updated ${newSpecies} entry`);
+        }
+
+        function executeMoveStockItem() {
+            const source = document.getElementById('edit-stock-source').value;
+            const id = document.getElementById('edit-stock-id').value;
+            const list = source === 'manual' ? state.manualStock : state.cuts;
+            const item = list.find(x => x.id === id);
+            if (!item) return;
+
+            const { qty: origQty, baseDims } = parseStockQtyAndBaseDims(item, source);
+            const origBf = Number(item.bf) || 0;
+            const moveQty = Math.min(origQty, Math.max(1, Math.round(Number(document.getElementById('move-stock-qty').value) || 1)));
+            const destStack = document.getElementById('edit-stock-stack').value;
+            const moveDate = document.getElementById('move-stock-date').value || new Date().toISOString().slice(0, 10);
+
+            if (moveQty >= origQty) {
+                item.stack = destStack;
+                item.stackedDate = moveDate;
+                if (source === 'manual') item.date = moveDate;
+                saveState();
+                closeModal('modal-edit-stock');
+                renderAll();
+                showToast(`Moved all ${origQty} boards to ${destStack}`);
                 return;
             }
-            listEl.innerHTML = history.map(h => `
-                <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
-                    <div>
-                        <span class="font-extrabold text-sky-400">${h.mc}% MC</span>
-                        <span class="text-slate-400"> &bull; ${h.date}</span>
-                        ${h.notes ? `<p class="text-[11px] text-slate-300 mt-0.5">${h.notes}</p>` : ''}
-                    </div>
-                    <button type="button" onclick="deleteMoistureCheck('${h.id}')" class="text-rose-400 font-bold px-1">&times;</button>
-                </div>
-            `).join('');
+
+            const remQty = origQty - moveQty;
+            const moveBf = Number(((origBf / origQty) * moveQty).toFixed(2));
+            const remBf = Math.max(0.1, Number((origBf - moveBf).toFixed(2)));
+
+            // Update existing entry with remaining boards
+            item.qty = remQty;
+            item.bf = remBf;
+            if (source === 'manual') {
+                item.dims = formatStockDimsWithQty(remQty, baseDims);
+            } else {
+                item.dimsLabel = formatStockDimsWithQty(remQty, baseDims);
+            }
+
+            // Create new entry in destination stack for moved boards
+            const movedItem = {
+                ...item,
+                id: `${source === 'manual' ? 'stk' : 'cut'}-${Date.now()}`,
+                qty: moveQty,
+                bf: moveBf,
+                stack: destStack,
+                stackedDate: moveDate
+            };
+            if (source === 'manual') {
+                movedItem.dims = formatStockDimsWithQty(moveQty, baseDims);
+                movedItem.date = moveDate;
+            } else {
+                movedItem.dimsLabel = formatStockDimsWithQty(moveQty, baseDims);
+            }
+            list.unshift(movedItem);
+
+            saveState();
+            closeModal('modal-edit-stock');
+            renderAll();
+            showToast(`Moved ${moveQty} to ${destStack} • ${remQty} left in place`);
         }
 
-        function saveMoistureCheck() {
-            const stack = document.getElementById('mc-stack-name').value;
-            const cohortKey = document.getElementById('mc-cohort-key').value;
-            const mc = Number(document.getElementById('mc-reading-input').value) || 0;
-            const date = document.getElementById('mc-date-input').value || new Date().toISOString().slice(0, 10);
-            const notes = document.getElementById('mc-notes-input').value.trim();
-
-            state.moistureLogs.unshift({
-                id: `mc-${Date.now()}`,
-                stack,
-                cohortKey,
-                mc,
-                date,
-                notes
-            });
-            saveState();
-            renderMoistureHistory(stack, cohortKey);
-            renderStock();
-            showToast(`Logged ${mc}% MC on ${stack}`);
+        function confirmDeleteStockItem(source, id) {
+            const list = source === 'manual' ? state.manualStock : state.cuts;
+            const item = list.find(x => x.id === id);
+            if (!item) return;
+            const label = source === 'manual' ? (item.dims || '') : (item.dimsLabel || '');
+            openConfirmItemDeleteModal(
+                'Delete Lumber Entry?',
+                `Remove ${item.species} • ${label} (${Number(item.bf).toFixed(1)} BF) from ${item.stack}?`,
+                () => {
+                    if (source === 'manual') {
+                        state.manualStock = state.manualStock.filter(x => x.id !== id);
+                    } else {
+                        state.cuts = state.cuts.filter(x => x.id !== id);
+                    }
+                    saveState();
+                    renderAll();
+                    showToast('Lumber entry deleted');
+                }
+            );
         }
 
-        function deleteMoistureCheck(id) {
-            const stack = document.getElementById('mc-stack-name').value;
-            const cohortKey = document.getElementById('mc-cohort-key').value;
-            state.moistureLogs = state.moistureLogs.filter(m => m.id !== id);
-            saveState();
-            renderMoistureHistory(stack, cohortKey);
-            renderStock();
+        function deleteCurrentEditedStockItem() {
+            const source = document.getElementById('edit-stock-source').value;
+            const id = document.getElementById('edit-stock-id').value;
+            closeModal('modal-edit-stock');
+            confirmDeleteStockItem(source, id);
         }
 
         function openAddStockModal() {
@@ -3157,44 +3393,110 @@
             const thick = Number(document.getElementById('stock-thick').value) || 0;
             const width = Number(document.getElementById('stock-width').value) || 0;
             const length = Number(document.getElementById('stock-length').value) || 0;
-            const qty = Math.max(1, Number(document.getElementById('stock-qty').value) || 1);
+            const qty = Math.max(1, Math.round(Number(document.getElementById('stock-qty').value) || 1));
             const bf = calculateBoardFeet(thick, width, length, qty);
             document.getElementById('stock-bf-preview').textContent = `${bf.toFixed(1)} BF`;
         }
 
         function saveManualStock() {
-            const thick = Number(document.getElementById('stock-thick').value) || 0;
-            const width = Number(document.getElementById('stock-width').value) || 0;
-            const length = Number(document.getElementById('stock-length').value) || 0;
-            const qty = Math.max(1, Number(document.getElementById('stock-qty').value) || 1);
+            const species = document.getElementById('stock-species').value;
+            const stack = document.getElementById('stock-stack').value;
+            const thick = Number(document.getElementById('stock-thick').value) || 1;
+            const width = Number(document.getElementById('stock-width').value) || 6;
+            const length = Number(document.getElementById('stock-length').value) || 8;
+            const qty = Math.max(1, Math.round(Number(document.getElementById('stock-qty').value) || 1));
             const bf = calculateBoardFeet(thick, width, length, qty);
-            if (bf <= 0) {
-                showToast('Enter valid board dimensions');
-                return;
-            }
+            if (bf <= 0) return showToast('Enter valid board dimensions');
             const dims = `${qty > 1 ? qty + 'x ' : ''}${thick}" × ${width}" × ${length}'`;
-            const stackedDate = document.getElementById('stock-stacked-date').value || new Date().toISOString().slice(0, 10);
-            const selectedSpecies = document.getElementById('stock-species').value;
             const owner = document.getElementById('stock-owner').value.trim() || state.propertyName || 'Cupstone';
+            const stackedDate = document.getElementById('stock-stacked-date').value || new Date().toISOString().slice(0, 10);
+
             state.manualStock.unshift({
                 id: `stk-${Date.now()}`,
                 owner,
                 treeTag: 'Manual',
                 stand: 'Unassigned',
                 logId: 'Manual',
-                species: selectedSpecies,
-                stack: document.getElementById('stock-stack').value,
-                dims,
+                species,
+                stack,
+                thick,
+                width,
+                length,
                 qty,
+                dims,
                 bf,
                 stackedDate,
                 date: stackedDate
             });
-            state.lastSpecies = selectedSpecies;
+            state.lastSpecies = species;
             saveState();
             closeModal('modal-stock');
             renderAll();
-            showToast(`Added ${bf} BF (${dims}) to inventory`);
+            showToast(`Added ${bf.toFixed(1)} BF (${dims}) to ${stack}`);
+        }
+
+        function openMoistureModal(stackName, cohortKey) {
+            document.getElementById('mc-stack-name').value = stackName;
+            document.getElementById('mc-cohort-key').value = cohortKey;
+            document.getElementById('mc-modal-subtitle').textContent = `${stackName} • Stacked ${cohortKey}`;
+            const latest = getLatestMoisture(stackName, cohortKey);
+            document.getElementById('mc-reading-input').value = latest ? latest.mc : 14.0;
+            document.getElementById('mc-date-input').value = new Date().toISOString().slice(0, 10);
+            document.getElementById('mc-notes-input').value = '';
+            renderMoistureHistory(stackName, cohortKey);
+            openModal('modal-moisture');
+        }
+
+        function renderMoistureHistory(stackName, cohortKey) {
+            const entries = state.moistureLogs.filter(m => m.stack === stackName && m.cohortKey === cohortKey);
+            const listEl = document.getElementById('mc-history-list');
+            if (entries.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-500">No % MC checks recorded for this batch yet.</p>`;
+                return;
+            }
+            listEl.innerHTML = entries.map(m => `
+                <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                        <span class="font-extrabold ${m.mc <= 10 ? 'text-emerald-400' : 'text-sky-400'}">${m.mc}% MC</span>
+                        <span class="text-slate-400 ml-1.5">${m.date}</span>
+                        ${m.notes ? `<p class="text-[11px] text-slate-400 mt-0.5">${m.notes}</p>` : ''}
+                    </div>
+                    <button type="button" onclick="deleteMoistureLog('${m.id}')" class="text-rose-400 font-bold px-1.5">&times;</button>
+                </div>
+            `).join('');
+        }
+
+        function saveMoistureCheck() {
+            const stack = document.getElementById('mc-stack-name').value;
+            const cohortKey = document.getElementById('mc-cohort-key').value;
+            const mc = Number(document.getElementById('mc-reading-input').value);
+            const date = document.getElementById('mc-date-input').value || new Date().toISOString().slice(0, 10);
+            const notes = document.getElementById('mc-notes-input').value.trim();
+            if (isNaN(mc) || mc <= 0) return showToast('Enter a valid % MC reading');
+
+            state.moistureLogs.unshift({
+                id: `mc-${Date.now()}`,
+                stack,
+                cohortKey,
+                mc,
+                date,
+                notes
+            });
+            saveState();
+            renderMoistureHistory(stack, cohortKey);
+            renderStock();
+            document.getElementById('mc-notes-input').value = '';
+            showToast(`Logged ${mc}% MC for ${stack}`);
+        }
+
+        function deleteMoistureLog(id) {
+            const stack = document.getElementById('mc-stack-name').value;
+            const cohortKey = document.getElementById('mc-cohort-key').value;
+            state.moistureLogs = state.moistureLogs.filter(m => m.id !== id);
+            saveState();
+            renderMoistureHistory(stack, cohortKey);
+            renderStock();
+            showToast('Moisture reading removed');
         }
 
         // ==================== SETTINGS & CUSTOMIZATION ====================
