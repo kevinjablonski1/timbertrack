@@ -3197,32 +3197,6 @@
             showToast(`Added ${bf} BF (${dims}) to inventory`);
         }
 
-        function saveManualStock() {
-            const bf = Number(document.getElementById('stock-bf').value) || 0;
-            if (bf <= 0) return;
-            const stackedDate = document.getElementById('stock-stacked-date').value || new Date().toISOString().slice(0, 10);
-            const selectedSpecies = document.getElementById('stock-species').value;
-            const owner = document.getElementById('stock-owner').value.trim() || state.propertyName || 'Cupstone';
-            state.manualStock.unshift({
-                id: `stk-${Date.now()}`,
-                owner,
-                treeTag: 'Manual',
-                stand: 'Unassigned',
-                logId: 'Manual',
-                species: selectedSpecies,
-                stack: document.getElementById('stock-stack').value,
-                dims: document.getElementById('stock-dims').value.trim() || '1" × 6" × 10\'',
-                bf,
-                stackedDate,
-                date: stackedDate
-            });
-            state.lastSpecies = selectedSpecies;
-            saveState();
-            closeModal('modal-stock');
-            renderAll();
-            showToast(`Added ${bf} BF to inventory`);
-        }
-
         // ==================== SETTINGS & CUSTOMIZATION ====================
         function openSettingsModal() {
             document.getElementById('set-property-name').value = state.propertyName || 'Cupstone';
