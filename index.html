@@ -1375,52 +1375,22 @@
                     state = { ...state, ...parsed };
                     if (!state.speciesPrices || Object.keys(state.speciesPrices).length === 0) {
                         state.speciesPrices = { ...DEFAULT_SPECIES_PRICES };
-                    } else {
-                        const updatedPrices = { ...state.speciesPrices };
-                        if ('Hard Maple' in updatedPrices) {
-                            if (!('Sugar Maple' in updatedPrices)) updatedPrices['Sugar Maple'] = updatedPrices['Hard Maple'];
-                            delete updatedPrices['Hard Maple'];
-                        }
-                        if ('Soft Maple' in updatedPrices) {
-                            if (!('Red Maple' in updatedPrices)) updatedPrices['Red Maple'] = updatedPrices['Soft Maple'];
-                            delete updatedPrices['Soft Maple'];
-                        }
-                        if ('Hickory' in updatedPrices) {
-                            const hPrice = updatedPrices['Hickory'];
-                            if (!('Shagbark Hickory' in updatedPrices)) updatedPrices['Shagbark Hickory'] = hPrice;
-                            if (!('Pignut Hickory' in updatedPrices)) updatedPrices['Pignut Hickory'] = hPrice;
-                            delete updatedPrices['Hickory'];
-                        }
-                        delete updatedPrices['Yellow Birch'];
-                        delete updatedPrices['Poplar'];
-                        if (!('Bigtooth Aspen' in updatedPrices)) updatedPrices['Bigtooth Aspen'] = DEFAULT_SPECIES_PRICES['Bigtooth Aspen'];
-                        if (!('Basswood' in updatedPrices)) updatedPrices['Basswood'] = DEFAULT_SPECIES_PRICES['Basswood'];
-                        if (!('Shagbark Hickory' in updatedPrices)) updatedPrices['Shagbark Hickory'] = DEFAULT_SPECIES_PRICES['Shagbark Hickory'];
-                        if (!('Pignut Hickory' in updatedPrices)) updatedPrices['Pignut Hickory'] = DEFAULT_SPECIES_PRICES['Pignut Hickory'];
-                        state.speciesPrices = updatedPrices;
+                    } else if (state.speciesPrices['Basswood'] === undefined) {
+                        state.speciesPrices['Basswood'] = DEFAULT_SPECIES_PRICES['Basswood'];
                     }
-                    if (state.lastSpecies) state.lastSpecies = migrateSpeciesNames(state.lastSpecies);
-                    if (!Array.isArray(state.stands) || state.stands.length === 0) {
-                        state.stands = ['North Ridge', 'Creek Bottom'];
-                    }
-                    if (!Array.isArray(state.stacks) || state.stacks.length === 0) {
-                        state.stacks = ['Air Dry Stack A', 'Air Dry Stack B'];
-                    }
-                    if (!Array.isArray(state.blades) || state.blades.length === 0) {
+                    if (!Array.isArray(state.stands) || !state.stands.length) state.stands = ['North Ridge', 'Creek Bottom', 'South Sugarbush'];
+                    if (!Array.isArray(state.stacks) || !state.stacks.length) state.stacks = ['Air Dry Stack A', 'Air Dry Stack B', 'Kiln Ready'];
+                    if (!Array.isArray(state.trees)) state.trees = [];
+                    if (!Array.isArray(state.logs)) state.logs = [];
+                    if (!Array.isArray(state.cuts)) state.cuts = [];
+                    if (!Array.isArray(state.manualStock)) state.manualStock = [];
+                    if (!Array.isArray(state.moistureLogs)) state.moistureLogs = [];
+                    if (!Array.isArray(state.blades) || !state.blades.length) {
                         state.blades = [{ id: 'blade-1', name: 'Wood-Mizer 10° #1', bfCut: 0, strikes: 0, active: true }];
                     }
                     if (!Array.isArray(state.maintenanceLogs)) state.maintenanceLogs = [];
-                    if (!Array.isArray(state.moistureLogs)) state.moistureLogs = [];
                     if (!state.batchRegistry || typeof state.batchRegistry !== 'object') state.batchRegistry = {};
                     if (!Number(state.nextBatchNum) || Number(state.nextBatchNum) < 101) state.nextBatchNum = 101;
-                    if (!Array.isArray(state.cuts)) state.cuts = [];
-                    if (!Array.isArray(state.manualStock)) state.manualStock = [];
-                    if (!Array.isArray(state.trees)) state.trees = [];
-                    if (!Array.isArray(state.logs)) state.logs = [];
-                    state.trees.forEach(t => { if (t.species) t.species = migrateSpeciesNames(t.species); });
-                    state.logs.forEach(l => { if (l.species) l.species = migrateSpeciesNames(l.species); });
-                    state.cuts.forEach(c => { if (c.species) c.species = migrateSpeciesNames(c.species); });
-                    state.manualStock.forEach(m => { if (m.species) m.species = migrateSpeciesNames(m.species); });
                 }
             } catch (e) {
                 console.error('Failed to load state', e);
@@ -2694,15 +2664,18 @@
             if (logCuts.length === 0) {
                 cutsEl.innerHTML = `<p class="text-xs text-slate-500">No boards tallied on ${activeLog.id} yet.</p>`;
             } else {
-                cutsEl.innerHTML = logCuts.map(c => `
+                cutsEl.innerHTML = logCuts.map(c => {
+                    const parsed = parseStockQtyAndBaseDims(c, 'cut');
+                    return `
                     <div class="bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
                         <div>
-                            <p class="text-xs font-extrabold text-white">${c.dimsLabel} <span class="text-amber-400">(${c.bf} BF)</span></p>
+                            <p class="text-xs font-extrabold text-white"><span class="px-1.5 py-0.5 mr-1.5 rounded bg-slate-800 text-sky-300 text-[10px] font-bold">${parsed.qty} ${parsed.qty === 1 ? 'pc' : 'pcs'}</span>${parsed.baseDims} <span class="text-amber-400">(${c.bf} BF)</span></p>
                             <p class="text-[11px] text-slate-400">${c.grade} &bull; ${c.stack === 'Unstacked' ? '<span class="text-amber-300 font-semibold">Unstacked</span>' : `Stack: ${c.stack}`}</p>
                         </div>
                         <button type="button" onclick="deleteCut('${c.id}')" class="text-rose-400 text-xs font-bold px-2 py-1">Undo</button>
                     </div>
-                `).join('');
+                `;
+                }).join('');
             }
         }
 
@@ -2986,6 +2959,7 @@
                 const stackedDate = c.stackedDate || c.date || '';
                 const thickLabel = getItemThickLabel(c, 'cut');
                 const batchId = getOrCreateBatchId(c.stack, c.species, stackedDate, thickLabel);
+                const parsed = parseStockQtyAndBaseDims(c, 'cut');
                 c.batchId = batchId;
                 items.push({
                     source: 'cut',
@@ -2998,7 +2972,8 @@
                     stack: c.stack,
                     thickLabel,
                     batchId,
-                    dims: c.dimsLabel,
+                    qty: parsed.qty,
+                    dims: parsed.baseDims,
                     bf: Number(c.bf) || 0,
                     stackedDate
                 });
@@ -3007,6 +2982,7 @@
                 const stackedDate = m.stackedDate || m.date || '';
                 const thickLabel = getItemThickLabel(m, 'manual');
                 const batchId = getOrCreateBatchId(m.stack, m.species, stackedDate, thickLabel);
+                const parsed = parseStockQtyAndBaseDims(m, 'manual');
                 m.batchId = batchId;
                 items.push({
                     source: 'manual',
@@ -3019,7 +2995,8 @@
                     stack: m.stack,
                     thickLabel,
                     batchId,
-                    dims: m.dims,
+                    qty: parsed.qty,
+                    dims: parsed.baseDims,
                     bf: Number(m.bf) || 0,
                     stackedDate
                 });
@@ -3212,7 +3189,7 @@
                             ${batch.items.map(item => `
                                 <div class="flex items-start justify-between gap-2 text-xs py-1 border-b border-slate-800/40 last:border-0">
                                     <div class="min-w-0">
-                                        <p class="text-slate-200 font-semibold">${item.dims}</p>
+                                        <p class="text-slate-200 font-semibold"><span class="px-1.5 py-0.5 mr-1.5 rounded bg-slate-800 text-sky-300 text-[10px] font-bold">${item.qty} ${item.qty === 1 ? 'pc' : 'pcs'}</span>${item.dims}</p>
                                         <p class="text-[10px] text-slate-400 truncate">Owner: <span class="text-amber-300 font-semibold">${item.owner}</span> &bull; Log: ${item.logId} &bull; Tree: ${item.treeTag} (${item.stand})</p>
                                     </div>
                                     <div class="flex items-center gap-1.5 shrink-0">
@@ -3250,6 +3227,7 @@
             const batchId = getOrCreateBatchId(targetStack, species, targetDate, thickLabel);
             let movedCount = 0;
             let movedBf = 0;
+            const toRemoveIds = new Set();
 
             state.cuts.forEach(c => {
                 if ((!c.stack || c.stack === 'Unstacked') && c.species === species && getItemThickLabel(c, 'cut') === thickLabel) {
@@ -3258,8 +3236,18 @@
                     c.batchId = batchId;
                     movedCount += 1;
                     movedBf += Number(c.bf) || 0;
+
+                    const match = findMatchingStockEntry(state.cuts, 'cut', c, c.id, toRemoveIds);
+                    if (match) {
+                        mergeIntoExistingStockEntry(match, c, 'cut');
+                        toRemoveIds.add(c.id);
+                    }
                 }
             });
+
+            if (toRemoveIds.size > 0) {
+                state.cuts = state.cuts.filter(c => !toRemoveIds.has(c.id));
+            }
 
             if (movedCount > 0) {
                 saveState();
@@ -3279,6 +3267,45 @@
         function formatStockDimsWithQty(qty, baseDims) {
             const cleanBase = String(baseDims || '').replace(/^\d+x\s+/i, '').trim();
             return `${qty > 1 ? qty + 'x ' : ''}${cleanBase}`;
+        }
+
+        function findMatchingStockEntry(list, source, candidate, excludeId = '', excludeSet = null) {
+            const candStack = candidate.stack || 'Unstacked';
+            const candSpecies = candidate.species || '';
+            const candDate = candidate.stackedDate || candidate.date || '';
+            const candOwner = (candidate.owner || state.propertyName || 'Cupstone').trim().toLowerCase();
+            const candBaseDims = parseStockQtyAndBaseDims(candidate, source).baseDims.trim().toLowerCase();
+
+            return list.find(x => {
+                if (x.id === excludeId) return false;
+                if (excludeSet && excludeSet.has(x.id)) return false;
+                if ((x.stack || 'Unstacked') !== candStack) return false;
+                if ((x.species || '') !== candSpecies) return false;
+                if ((x.stackedDate || x.date || '') !== candDate) return false;
+                if (((x.owner || state.propertyName || 'Cupstone').trim().toLowerCase()) !== candOwner) return false;
+                if (parseStockQtyAndBaseDims(x, source).baseDims.trim().toLowerCase() !== candBaseDims) return false;
+                if (source === 'cut') {
+                    if ((x.logId || '') !== (candidate.logId || '')) return false;
+                    if ((x.grade || '') !== (candidate.grade || '')) return false;
+                }
+                return true;
+            }) || null;
+        }
+
+        function mergeIntoExistingStockEntry(existing, incoming, source) {
+            const exParsed = parseStockQtyAndBaseDims(existing, source);
+            const inParsed = parseStockQtyAndBaseDims(incoming, source);
+            const totalQty = exParsed.qty + inParsed.qty;
+            const totalBf = Number(((Number(existing.bf) || 0) + (Number(incoming.bf) || 0)).toFixed(2));
+            existing.qty = totalQty;
+            existing.bf = totalBf;
+            const formatted = formatStockDimsWithQty(totalQty, exParsed.baseDims);
+            if (source === 'manual') {
+                existing.dims = formatted;
+            } else {
+                existing.dimsLabel = formatted;
+            }
+            return existing;
         }
 
         function setEditStockTab(tab) {
@@ -3384,6 +3411,20 @@
             const thickLabel = getItemThickLabel(item, source);
             item.batchId = getOrCreateBatchId(item.stack, newSpecies, newDate, thickLabel);
 
+            const existingMatch = findMatchingStockEntry(list, source, item, item.id);
+            if (existingMatch) {
+                mergeIntoExistingStockEntry(existingMatch, item, source);
+                existingMatch.batchId = item.batchId;
+                const idx = list.findIndex(x => x.id === item.id);
+                if (idx >= 0) list.splice(idx, 1);
+                state.lastSpecies = newSpecies;
+                saveState();
+                closeModal('modal-edit-stock');
+                renderAll();
+                showToast(`Combined into ${existingMatch.qty} pcs (${existingMatch.bf.toFixed(1)} BF) in ${existingMatch.stack}`);
+                return;
+            }
+
             state.lastSpecies = newSpecies;
             saveState();
             closeModal('modal-edit-stock');
@@ -3411,6 +3452,20 @@
                 item.stackedDate = destStack === 'Unstacked' ? '' : moveDate;
                 item.batchId = destBatchId;
                 if (source === 'manual') item.date = moveDate;
+
+                const existingMatch = destStack !== 'Unstacked' ? findMatchingStockEntry(list, source, item, item.id) : null;
+                if (existingMatch) {
+                    mergeIntoExistingStockEntry(existingMatch, item, source);
+                    existingMatch.batchId = destBatchId;
+                    const idx = list.findIndex(x => x.id === item.id);
+                    if (idx >= 0) list.splice(idx, 1);
+                    saveState();
+                    closeModal('modal-edit-stock');
+                    renderAll();
+                    showToast(`Combined into ${existingMatch.qty} pcs in ${destStack}${destBatchId ? ` (${destBatchId})` : ''}`);
+                    return;
+                }
+
                 saveState();
                 closeModal('modal-edit-stock');
                 renderAll();
@@ -3447,7 +3502,14 @@
             } else {
                 movedItem.dimsLabel = formatStockDimsWithQty(moveQty, baseDims);
             }
-            list.unshift(movedItem);
+
+            const existingMatch = destStack !== 'Unstacked' ? findMatchingStockEntry(list, source, movedItem, item.id) : null;
+            if (existingMatch) {
+                mergeIntoExistingStockEntry(existingMatch, movedItem, source);
+                existingMatch.batchId = destBatchId;
+            } else {
+                list.unshift(movedItem);
+            }
 
             saveState();
             closeModal('modal-edit-stock');
@@ -3522,7 +3584,7 @@
             const thickLabel = formatThicknessLabel(thick, false);
             const batchId = getOrCreateBatchId(stack, species, stackedDate, thickLabel);
 
-            state.manualStock.unshift({
+            const newEntry = {
                 id: `stk-${Date.now()}`,
                 owner,
                 treeTag: 'Manual',
@@ -3539,7 +3601,21 @@
                 batchId,
                 stackedDate,
                 date: stackedDate
-            });
+            };
+
+            const existingMatch = findMatchingStockEntry(state.manualStock, 'manual', newEntry);
+            if (existingMatch) {
+                mergeIntoExistingStockEntry(existingMatch, newEntry, 'manual');
+                existingMatch.batchId = batchId;
+                state.lastSpecies = species;
+                saveState();
+                closeModal('modal-stock');
+                renderAll();
+                showToast(`Combined into ${existingMatch.qty} pcs (${existingMatch.bf.toFixed(1)} BF) in ${stack} — Batch ${batchId}`);
+                return;
+            }
+
+            state.manualStock.unshift(newEntry);
             state.lastSpecies = species;
             saveState();
             closeModal('modal-stock');
@@ -3882,11 +3958,12 @@
             ]);
             const sawingRows = state.cuts.map(c => {
                 const src = getLogSourceInfo(c.logId);
-                return [c.date, c.owner || src.owner, c.treeTag || src.treeTag, c.stand || src.stand, c.logId, c.species, c.dimsLabel, c.bf, c.grade, c.stack || 'Unstacked', c.stackedDate || ''];
+                const parsed = parseStockQtyAndBaseDims(c, 'cut');
+                return [c.date, c.owner || src.owner, c.treeTag || src.treeTag, c.stand || src.stand, c.logId, c.species, parsed.qty, parsed.baseDims, c.bf, c.grade, c.stack || 'Unstacked', c.stackedDate || ''];
             });
             const stockRows = getAllStackedItems().map(x => {
                 const unitPrice = Number(state.speciesPrices[x.species]) || 3.5;
-                return [x.stack, x.stackedDate, x.owner, x.treeTag, x.stand, x.logId, x.species, x.dims, x.bf, Math.round(x.bf * unitPrice), x.stackedDate];
+                return [x.stack, x.stackedDate, x.owner, x.treeTag, x.stand, x.logId, x.species, x.qty, x.dims, x.bf, Math.round(x.bf * unitPrice), x.stackedDate];
             });
             const maintenanceRows = state.maintenanceLogs.map(m => [
                 'Mill Service', m.action, `${m.hours} hrs`, '', '', m.date, m.notes || ''
@@ -3997,8 +4074,8 @@
                 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
                     ${makeSheet('Woods & Trees', ['Tag', 'Stand', 'Species', 'Purpose', 'Status', 'DBH (in)', 'Height (ft)', 'Est BF', 'Lat', 'Lng', 'Notes'], p.woodsRows)}
                     ${makeSheet('Log Yard', ['Log ID', 'Owner', 'Source Tree', 'Stand', 'Species', 'SED (in)', 'LED (in)', 'Length (ft)', 'Rule', 'Grade', 'Scale BF', 'Status', 'Notes'], p.yardRows)}
-                    ${makeSheet('Sawing Tally', ['Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Dimensions', 'Board Feet', 'Grade', 'Stack', 'Stacked Date'], p.sawingRows)}
-                    ${makeSheet('Stock & Stacks', ['Stack', 'Stacked Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Dimensions', 'Board Feet', 'Est Value ($)', 'Date Milled'], p.stockRows)}
+                    ${makeSheet('Sawing Tally', ['Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Grade', 'Stack', 'Stacked Date'], p.sawingRows)}
+                    ${makeSheet('Stock & Stacks', ['Stack', 'Stacked Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Est Value ($)', 'Date Milled'], p.stockRows)}
                     ${makeSheet('Mill Maintenance', ['Category', 'Item / Action', 'Status / Hours', 'Blade BF', 'Strikes', 'Date', 'Notes'], p.maintenanceRows)}
                 </Workbook>`;
 
@@ -4023,8 +4100,8 @@
 
   writeSheet_(ss, "Woods & Trees", ["Tag", "Stand", "Species", "Purpose", "Status", "DBH (in)", "Height (ft)", "Est BF", "Lat", "Lng", "Notes"], data.woodsRows || []);
   writeSheet_(ss, "Log Yard", ["Log ID", "Owner", "Source Tree", "Stand", "Species", "SED (in)", "LED (in)", "Length (ft)", "Rule", "Grade", "Scale BF", "Status", "Notes"], data.yardRows || []);
-  writeSheet_(ss, "Sawing Tally", ["Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Dimensions", "Board Feet", "Grade", "Stack", "Stacked Date"], data.sawingRows || []);
-  writeSheet_(ss, "Stock & Stacks", ["Stack", "Stacked Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Dimensions", "Board Feet", "Est Value ($)", "Date Milled"], data.stockRows || []);
+  writeSheet_(ss, "Sawing Tally", ["Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Grade", "Stack", "Stacked Date"], data.sawingRows || []);
+  writeSheet_(ss, "Stock & Stacks", ["Stack", "Stacked Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Est Value ($)", "Date Milled"], data.stockRows || []);
   writeSheet_(ss, "Mill Maintenance & Blades", ["Category", "Item / Action", "Status / Hours", "Blade BF", "Strikes", "Date", "Notes"], data.maintenanceRows || []);
 
   var dbSheet = ss.getSheetByName("_TimberTrack_DB") || ss.insertSheet("_TimberTrack_DB");
