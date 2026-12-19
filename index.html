@@ -324,7 +324,7 @@
                     </div>
 
                     <p class="text-[11px] text-slate-400 bg-slate-950/70 border border-slate-800/80 rounded-xl px-3 py-2">
-                        Tallied cuts go directly into <strong class="text-amber-300">Unstacked Lumber</strong> (grouped by 1x, 2x, 4x, 6x, and Slabs) so you can assign whole batches to a drying stack on the <strong class="text-white">Stock</strong> tab.
+                        Tallied cuts go directly into <strong class="text-amber-300">Unstacked Lumber</strong> (grouped by species &amp; thickness) so you can assign whole batches to a drying stack on the <strong class="text-white">Stock</strong> tab.
                     </p>
 
                     <div class="grid grid-cols-2 gap-2 pt-1">
@@ -3343,7 +3343,7 @@
 
             const targetOptions = [...state.stacks];
             if (!targetOptions.includes('Storage')) targetOptions.push('Storage');
-            if (!targetOptions.includes('Unstacked')) targetOptions.push('Unstacked');
+            if (source === 'cut' && !targetOptions.includes('Unstacked')) targetOptions.push('Unstacked');
             populateSelect('edit-stock-stack', targetOptions, item.stack || state.stacks[0]);
             document.getElementById('move-stock-qty').value = qty;
             document.getElementById('move-stock-qty').max = qty;
@@ -3453,66 +3453,6 @@
             closeModal('modal-edit-stock');
             renderAll();
             showToast(`Moved ${moveQty} to ${destStack}${destBatchId ? ` (${destBatchId})` : ''} • ${remQty} left in place`);
-        }
-
-        function executeMoveStockItem() {
-            const source = document.getElementById('edit-stock-source').value;
-            const id = document.getElementById('edit-stock-id').value;
-            const list = source === 'manual' ? state.manualStock : state.cuts;
-            const item = list.find(x => x.id === id);
-            if (!item) return;
-
-            const { qty: origQty, baseDims } = parseStockQtyAndBaseDims(item, source);
-            const origBf = Number(item.bf) || 0;
-            const moveQty = Math.min(origQty, Math.max(1, Math.round(Number(document.getElementById('move-stock-qty').value) || 1)));
-            const destStack = document.getElementById('edit-stock-stack').value;
-            const moveDate = document.getElementById('move-stock-date').value || new Date().toISOString().slice(0, 10);
-
-            if (moveQty >= origQty) {
-                item.stack = destStack;
-                item.stackedDate = moveDate;
-                if (source === 'manual') item.date = moveDate;
-                saveState();
-                closeModal('modal-edit-stock');
-                renderAll();
-                showToast(`Moved all ${origQty} boards to ${destStack}`);
-                return;
-            }
-
-            const remQty = origQty - moveQty;
-            const moveBf = Number(((origBf / origQty) * moveQty).toFixed(2));
-            const remBf = Math.max(0.1, Number((origBf - moveBf).toFixed(2)));
-
-            // Update existing entry with remaining boards
-            item.qty = remQty;
-            item.bf = remBf;
-            if (source === 'manual') {
-                item.dims = formatStockDimsWithQty(remQty, baseDims);
-            } else {
-                item.dimsLabel = formatStockDimsWithQty(remQty, baseDims);
-            }
-
-            // Create new entry in destination stack for moved boards
-            const movedItem = {
-                ...item,
-                id: `${source === 'manual' ? 'stk' : 'cut'}-${Date.now()}`,
-                qty: moveQty,
-                bf: moveBf,
-                stack: destStack,
-                stackedDate: moveDate
-            };
-            if (source === 'manual') {
-                movedItem.dims = formatStockDimsWithQty(moveQty, baseDims);
-                movedItem.date = moveDate;
-            } else {
-                movedItem.dimsLabel = formatStockDimsWithQty(moveQty, baseDims);
-            }
-            list.unshift(movedItem);
-
-            saveState();
-            closeModal('modal-edit-stock');
-            renderAll();
-            showToast(`Moved ${moveQty} to ${destStack} • ${remQty} left in place`);
         }
 
         function confirmDeleteStockItem(source, id) {
