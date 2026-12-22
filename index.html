@@ -853,7 +853,7 @@
                 <input id="stock-owner" type="text" placeholder="e.g. Cupstone, Neighbor / Client..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
             </div>
             <div>
-                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Date Stickered / Stacked</label>
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Mill / Sticker Date</label>
                 <input id="stock-stacked-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
             </div>
             <button type="button" onclick="saveManualStock()" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm">Add to Inventory</button>
@@ -940,7 +940,7 @@
                         <input id="edit-stock-owner" type="text" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Date Stickered / Stacked</label>
+                        <label class="block text-[11px] font-semibold text-slate-400 mb-1">Mill / Sticker Date</label>
                         <input id="edit-stock-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
                     </div>
                 </div>
@@ -976,6 +976,36 @@
                 </div>
                 <button type="button" onclick="executeMoveStockItem()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm">Move Selected Boards</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL: MOVE ENTIRE BATCH ==================== -->
+    <div id="modal-move-batch" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-3">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl w-full max-w-md max-h-[90vh] overflow-y-auto p-5 space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-extrabold text-white">Move Entire Batch</h3>
+                    <p id="move-batch-subtitle" class="text-[11px] text-amber-400 font-semibold"></p>
+                </div>
+                <button type="button" onclick="closeModal('modal-move-batch')" class="text-slate-400 hover:text-white text-xl font-bold px-2">&times;</button>
+            </div>
+            <input type="hidden" id="move-batch-orig-stack">
+            <input type="hidden" id="move-batch-id">
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+                <p id="move-batch-summary" class="font-bold text-white"></p>
+                <p class="text-[11px] text-slate-400">All board sizes and moisture readings in this batch will move together. The original Mill / Sticker Date is locked and preserved.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">Destination Stack / Storage</label>
+                    <select id="move-batch-dest" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white"></select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-slate-400 mb-1">Move Date</label>
+                    <input id="move-batch-date" type="date" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold text-white">
+                </div>
+            </div>
+            <button type="button" onclick="executeMoveBatch()" class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm">Move Entire Batch</button>
         </div>
     </div>
 
@@ -2956,10 +2986,12 @@
             const items = [];
             state.cuts.filter(c => c.stack && c.stack !== 'Unstacked').forEach(c => {
                 const src = getLogSourceInfo(c.logId);
-                const stackedDate = c.stackedDate || c.date || '';
+                const millDate = c.date || c.stackedDate || '';
                 const thickLabel = getItemThickLabel(c, 'cut');
-                const batchId = getOrCreateBatchId(c.stack, c.species, stackedDate, thickLabel);
+                const batchId = getOrCreateBatchId(c.stack, c.species, millDate, thickLabel);
                 const parsed = parseStockQtyAndBaseDims(c, 'cut');
+                c.date = millDate;
+                c.stackedDate = millDate;
                 c.batchId = batchId;
                 items.push({
                     source: 'cut',
@@ -2975,14 +3007,17 @@
                     qty: parsed.qty,
                     dims: parsed.baseDims,
                     bf: Number(c.bf) || 0,
-                    stackedDate
+                    stackedDate: millDate,
+                    movedDate: c.movedDate || ''
                 });
             });
             state.manualStock.forEach(m => {
-                const stackedDate = m.stackedDate || m.date || '';
+                const millDate = m.date || m.stackedDate || '';
                 const thickLabel = getItemThickLabel(m, 'manual');
-                const batchId = getOrCreateBatchId(m.stack, m.species, stackedDate, thickLabel);
+                const batchId = getOrCreateBatchId(m.stack, m.species, millDate, thickLabel);
                 const parsed = parseStockQtyAndBaseDims(m, 'manual');
+                m.date = millDate;
+                m.stackedDate = millDate;
                 m.batchId = batchId;
                 items.push({
                     source: 'manual',
@@ -2998,64 +3033,62 @@
                     qty: parsed.qty,
                     dims: parsed.baseDims,
                     bf: Number(m.bf) || 0,
-                    stackedDate
+                    stackedDate: millDate,
+                    movedDate: m.movedDate || ''
                 });
             });
             return items;
         }
 
-        function getDaysStickered(dateStr) {
+        function calcDryingDays(dateStr) {
             if (!dateStr) return null;
-            const d = new Date(dateStr + 'T00:00:00');
-            if (isNaN(d.getTime())) return null;
-            return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
-        }
-
-        function getLatestMoisture(stackName, cohortKey, fallbackKey) {
-            return state.moistureLogs.find(m => m.stack === stackName && m.cohortKey === cohortKey)
-                || (fallbackKey ? state.moistureLogs.find(m => m.stack === stackName && m.cohortKey === fallbackKey) : null)
-                || null;
+            const parsed = new Date(`${dateStr}T00:00:00`);
+            if (isNaN(parsed.getTime())) return null;
+            const diffMs = Date.now() - parsed.getTime();
+            return Math.max(0, Math.floor(diffMs / 86400000));
         }
 
         function renderStock() {
-            const allItems = getAllStackedItems();
-            const totalBf = allItems.reduce((s, x) => s + x.bf, 0);
-            const totalVal = allItems.reduce((s, x) => s + (x.bf * (Number(state.speciesPrices[x.species]) || 3.5)), 0);
+            const allStacked = getAllStackedItems();
+            const totalBf = allStacked.reduce((s, x) => s + (Number(x.bf) || 0), 0);
+            const totalVal = allStacked.reduce((s, x) => s + (Number(x.bf) || 0) * (Number(state.speciesPrices[x.species]) || 3.5), 0);
 
-            document.getElementById('stock-stat-bf').textContent = `${Math.round(totalBf).toLocaleString()} BF`;
+            document.getElementById('stock-stat-bf').textContent = `${totalBf.toFixed(1)} BF`;
             document.getElementById('stock-stat-value').textContent = `$${Math.round(totalVal).toLocaleString()}`;
 
+            // Top Stacked Inventory Summary (By Species & By Mill / Sticker Date)
             const summaryContainer = document.getElementById('stock-drying-summary-container');
-            if (allItems.length === 0) {
+            if (allStacked.length === 0) {
                 summaryContainer.innerHTML = '';
             } else {
                 const bySpecies = {};
-                allItems.forEach(x => {
-                    bySpecies[x.species] = (bySpecies[x.species] || 0) + x.bf;
-                });
-                const speciesRows = Object.entries(bySpecies).sort((a, b) => b[1] - a[1]).map(([sp, bf]) => {
-                    const val = Math.round(bf * (Number(state.speciesPrices[sp]) || 3.5));
-                    return `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0">
-                        <span class="font-bold text-slate-200">${sp}</span>
-                        <span class="font-extrabold text-amber-400">${bf.toFixed(1)} BF <span class="text-emerald-400 font-semibold">($${val.toLocaleString()})</span></span>
-                    </div>`;
-                }).join('');
-
                 const byDate = {};
-                allItems.forEach(x => {
-                    const dt = x.stackedDate || 'Undated';
-                    if (!byDate[dt]) byDate[dt] = { bf: 0, speciesSet: new Set() };
-                    byDate[dt].bf += x.bf;
-                    byDate[dt].speciesSet.add(x.species);
+                allStacked.forEach(item => {
+                    const sp = item.species || 'Unspecified';
+                    bySpecies[sp] = (bySpecies[sp] || 0) + item.bf;
+                    const dt = item.stackedDate || 'Undated';
+                    byDate[dt] = (byDate[dt] || 0) + item.bf;
                 });
-                const dateRows = Object.entries(byDate).sort((a, b) => b[0].localeCompare(a[0])).map(([dt, info]) => {
-                    const days = dt !== 'Undated' ? getDaysStickered(dt) : null;
-                    const ageBadge = days !== null ? ` &bull; <span class="text-sky-300 font-bold">${days}d drying</span>` : '';
-                    return `<div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/60 last:border-0">
-                        <span class="text-slate-300 font-semibold">${dt}${ageBadge} <span class="text-[11px] text-slate-500">(${Array.from(info.speciesSet).join(', ')})</span></span>
-                        <span class="font-extrabold text-white">${info.bf.toFixed(1)} BF</span>
-                    </div>`;
-                }).join('');
+
+                const speciesRows = Object.entries(bySpecies)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([sp, bf]) => `
+                        <div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/50 last:border-0">
+                            <span class="text-slate-200 font-semibold truncate">${sp}</span>
+                            <span class="font-extrabold text-amber-400 shrink-0">${bf.toFixed(1)} BF</span>
+                        </div>
+                    `).join('');
+
+                const dateRows = Object.entries(byDate)
+                    .sort((a, b) => b[0].localeCompare(a[0]))
+                    .map(([dt, bf]) => {
+                        const d = calcDryingDays(dt);
+                        return `
+                        <div class="flex items-center justify-between text-xs py-1 border-b border-slate-800/50 last:border-0">
+                            <span class="text-slate-200 font-semibold">${dt}${d !== null ? ` <span class="text-[10px] text-slate-400">(${d}d)</span>` : ''}</span>
+                            <span class="font-extrabold text-sky-300 shrink-0">${bf.toFixed(1)} BF</span>
+                        </div>`;
+                    }).join('');
 
                 summaryContainer.innerHTML = `
                 <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
@@ -3066,13 +3099,14 @@
                             ${speciesRows}
                         </div>
                         <div class="bg-slate-950 border border-slate-800/90 rounded-xl p-3">
-                            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">By Date Added to Stack</p>
+                            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">By Mill / Sticker Date</p>
                             ${dateRows}
                         </div>
                     </div>
                 </div>`;
             }
 
+            // Unstacked Lumber Batched by Species & Thickness
             const unstackedCuts = state.cuts.filter(c => !c.stack || c.stack === 'Unstacked');
             const unstackedBox = document.getElementById('unstacked-batches-container');
             if (unstackedCuts.length === 0) {
@@ -3086,20 +3120,19 @@
                     groups[gKey].list.push(c);
                 });
                 const stackOpts = state.stacks.map(st => `<option value="${st}">${st}</option>`).join('');
-                const todayStr = new Date().toISOString().slice(0, 10);
 
                 unstackedBox.innerHTML = `
                 <div class="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 space-y-3">
                     <div class="flex items-center justify-between gap-2">
                         <div>
                             <h3 class="text-sm font-extrabold text-amber-300">Unstacked Lumber (Ready to Sticker)</h3>
-                            <p class="text-[11px] text-slate-300">Batched by species &amp; thickness &mdash; select a stack &amp; date to assign a Batch ID</p>
+                            <p class="text-[11px] text-slate-300">Batched by species &amp; thickness &mdash; Mill / Sticker Date is locked from sawing</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-extrabold">${unstackedCuts.reduce((s, c) => s + c.bf, 0).toFixed(1)} BF</span>
+                        <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-extrabold">${unstackedCuts.reduce((s, c) => s + (Number(c.bf) || 0), 0).toFixed(1)} BF</span>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
-                        <select id="batch-target-stack" class="flex-1 min-w-[130px] bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">${stackOpts}</select>
-                        <input id="batch-target-date" type="date" value="${todayStr}" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">
+                    <div class="flex items-center gap-2 bg-slate-950/90 border border-slate-800 rounded-xl p-2.5">
+                        <label class="text-[11px] font-bold text-slate-400 shrink-0">Target Stack:</label>
+                        <select id="batch-target-stack" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white">${stackOpts}</select>
                     </div>
                     <div class="space-y-2">
                         ${Object.values(groups).sort((a, b) => a.species.localeCompare(b.species) || a.thickLabel.localeCompare(b.thickLabel)).map(grp => {
@@ -3122,68 +3155,77 @@
                 </div>`;
             }
 
-            const stackNamesToRender = [...state.stacks];
-            allItems.forEach(item => {
-                if (item.stack && item.stack !== 'Unstacked' && !stackNamesToRender.includes(item.stack)) {
-                    stackNamesToRender.push(item.stack);
+            // Stacks List (Configured Stacks + Storage if populated + any custom stack names)
+            const displayStacks = [...state.stacks];
+            allStacked.forEach(item => {
+                if (item.stack && !displayStacks.includes(item.stack)) {
+                    displayStacks.push(item.stack);
                 }
             });
 
-            const stacksEl = document.getElementById('stacks-list');
-            stacksEl.innerHTML = stackNamesToRender.map(st => {
-                const items = allItems.filter(x => x.stack === st);
+            const listEl = document.getElementById('stacks-list');
+            listEl.innerHTML = displayStacks.map(st => {
+                const items = allStacked.filter(x => x.stack === st);
                 const bf = items.reduce((s, x) => s + x.bf, 0);
-                const val = items.reduce((s, x) => s + (x.bf * (Number(state.speciesPrices[x.species]) || 3.5)), 0);
+                const val = items.reduce((s, x) => s + x.bf * (Number(state.speciesPrices[x.species]) || 3.5), 0);
 
-                const batches = {};
+                // Group into Batches by Batch ID (Species + Mill/Sticker Date + Thickness)
+                const batchesMap = {};
                 items.forEach(item => {
-                    const bKey = makeBatchKey(st, item.species, item.stackedDate || 'Undated', item.thickLabel);
-                    if (!batches[bKey]) {
-                        batches[bKey] = {
-                            batchId: item.batchId,
+                    const bid = item.batchId || getOrCreateBatchId(st, item.species, item.stackedDate, item.thickLabel);
+                    if (!batchesMap[bid]) {
+                        batchesMap[bid] = {
+                            batchId: bid,
                             species: item.species,
-                            stackedDate: item.stackedDate || 'Undated',
                             thickLabel: item.thickLabel,
+                            stackedDate: item.stackedDate || 'Undated',
+                            movedDate: item.movedDate || '',
                             items: []
                         };
                     }
-                    batches[bKey].items.push(item);
+                    if (item.movedDate && (!batchesMap[bid].movedDate || item.movedDate > batchesMap[bid].movedDate)) {
+                        batchesMap[bid].movedDate = item.movedDate;
+                    }
+                    batchesMap[bid].items.push(item);
                 });
 
-                const sortedBatches = Object.values(batches).sort((a, b) =>
-                    b.stackedDate.localeCompare(a.stackedDate)
-                    || a.species.localeCompare(b.species)
-                    || a.thickLabel.localeCompare(b.thickLabel)
+                const sortedBatches = Object.values(batchesMap).sort((a, b) =>
+                    b.stackedDate.localeCompare(a.stackedDate) || a.species.localeCompare(b.species) || a.thickLabel.localeCompare(b.thickLabel)
                 );
 
                 const cohortHtml = sortedBatches.map(batch => {
                     const cBf = batch.items.reduce((s, x) => s + x.bf, 0);
-                    const days = batch.stackedDate !== 'Undated' ? getDaysStickered(batch.stackedDate) : null;
-                    const latestMc = getLatestMoisture(st, batch.batchId, batch.stackedDate);
+                    const days = calcDryingDays(batch.stackedDate);
+                    const mcLogs = state.moistureLogs.filter(m => m.stack === st && m.cohortKey === batch.batchId);
+                    const latestMc = mcLogs.length ? mcLogs[0] : null;
                     const mcBadge = latestMc
-                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${latestMc.mc <= 10 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-300'}">${latestMc.mc}% MC (${latestMc.date})</span>`
+                        ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${latestMc.mc <= 12 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-sky-500/20 text-sky-300'}">${latestMc.mc}% MC <span class="font-normal opacity-75">(${latestMc.date})</span></span>`
                         : `<span class="text-[10px] text-slate-500">No % MC logged</span>`;
-                    const subtitle = `${batch.batchId} • ${st} • ${batch.species} • ${batch.thickLabel} • ${batch.stackedDate}`;
+
                     const safeSt = st.replace(/'/g, "\\'");
                     const safeBid = batch.batchId.replace(/'/g, "\\'");
-                    const safeSub = subtitle.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+                    const safeSub = `${batch.batchId} • ${batch.species} • ${batch.thickLabel}`.replace(/'/g, "\\'").replace(/"/g, '&quot;');
 
                     return `
                     <div class="bg-slate-950/90 border border-slate-800 rounded-xl p-3 space-y-2">
-                        <div class="flex items-start justify-between gap-2 flex-wrap">
-                            <div class="space-y-1">
-                                <div class="flex items-center gap-1.5 flex-wrap">
-                                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[11px] font-extrabold">${batch.batchId}</span>
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex items-center flex-wrap gap-1.5">
+                                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-extrabold">${batch.batchId}</span>
                                     <span class="text-xs font-extrabold text-white">${batch.species}</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-slate-800 text-sky-300 text-[10px] font-bold">${batch.thickLabel}</span>
+                                    <span class="px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 text-[10px] font-bold">${batch.thickLabel}</span>
                                 </div>
                                 <p class="text-[11px] font-semibold text-slate-400">
-                                    Stacked: <span class="text-slate-200">${batch.stackedDate}</span>
+                                    Milled / Stickered: <span class="text-slate-200">${batch.stackedDate}</span>
                                     ${days !== null ? `<span>(${days}d drying)</span>` : ''}
+                                    ${batch.movedDate ? `<span class="text-slate-500"> &bull; Moved: ${batch.movedDate}</span>` : ''}
                                 </p>
                                 <div>${mcBadge}</div>
                             </div>
-                            <button type="button" onclick="openMoistureModal('${safeSt}', '${safeBid}', '${safeSub}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold shrink-0">+ % MC</button>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button" onclick="openMoveBatchModal('${safeSt}', '${safeBid}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-[11px] font-bold shrink-0">Move</button>
+                                <button type="button" onclick="openMoistureModal('${safeSt}', '${safeBid}', '${safeSub}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 text-[11px] font-bold shrink-0">+ % MC</button>
+                            </div>
                         </div>
                         <div class="space-y-1.5 pt-1 border-t border-slate-800/70">
                             ${batch.items.map(item => `
@@ -3223,17 +3265,20 @@
 
         function assignBatchToStack(species, thickLabel) {
             const targetStack = document.getElementById('batch-target-stack')?.value || state.stacks[0];
-            const targetDate = document.getElementById('batch-target-date')?.value || new Date().toISOString().slice(0, 10);
-            const batchId = getOrCreateBatchId(targetStack, species, targetDate, thickLabel);
             let movedCount = 0;
             let movedBf = 0;
+            let lastBatchId = '';
             const toRemoveIds = new Set();
 
             state.cuts.forEach(c => {
                 if ((!c.stack || c.stack === 'Unstacked') && c.species === species && getItemThickLabel(c, 'cut') === thickLabel) {
+                    const millDate = c.date || new Date().toISOString().slice(0, 10);
+                    const batchId = getOrCreateBatchId(targetStack, species, millDate, thickLabel);
                     c.stack = targetStack;
-                    c.stackedDate = targetDate;
+                    c.date = millDate;
+                    c.stackedDate = millDate;
                     c.batchId = batchId;
+                    lastBatchId = batchId;
                     movedCount += 1;
                     movedBf += Number(c.bf) || 0;
 
@@ -3252,60 +3297,60 @@
             if (movedCount > 0) {
                 saveState();
                 renderAll();
-                showToast(`Stacked ${movedBf.toFixed(1)} BF into ${targetStack} — Batch ${batchId}`);
+                showToast(`Stacked ${movedBf.toFixed(1)} BF into ${targetStack} — Batch ${lastBatchId}`);
             }
         }
 
+        // ==================== STOCK QTY, MERGING, EDIT & MOVE ====================
         function parseStockQtyAndBaseDims(item, source) {
-            const rawDims = (source === 'manual' ? (item.dims || '') : (item.dimsLabel || '')).trim();
-            const match = rawDims.match(/^(\d+)x\s+(.*)$/i);
-            const qty = Math.max(1, Number(item.qty) || (match ? Number(match[1]) : 1));
-            const baseDims = match ? match[2] : rawDims;
-            return { qty, baseDims };
+            const raw = ((source === 'manual' ? item.dims : item.dimsLabel) || '').trim();
+            const prefixMatch = raw.match(/^(\d+)\s*x\s+(.+)$/i);
+            let qty = Number(item.qty);
+            let baseDims = raw;
+            if (prefixMatch) {
+                if (!qty || qty <= 0) qty = Number(prefixMatch[1]) || 1;
+                baseDims = prefixMatch[2].trim();
+            } else {
+                if (!qty || qty <= 0) qty = 1;
+            }
+            return { qty: Math.max(1, Math.round(qty)), baseDims: baseDims || 'Board' };
         }
 
         function formatStockDimsWithQty(qty, baseDims) {
-            const cleanBase = String(baseDims || '').replace(/^\d+x\s+/i, '').trim();
-            return `${qty > 1 ? qty + 'x ' : ''}${cleanBase}`;
+            const cleanBase = (baseDims || '').replace(/^\d+\s*x\s+/i, '').trim();
+            return qty > 1 ? `${qty}x ${cleanBase}` : cleanBase;
         }
 
         function findMatchingStockEntry(list, source, candidate, excludeId = '', excludeSet = null) {
-            const candStack = candidate.stack || 'Unstacked';
-            const candSpecies = candidate.species || '';
-            const candDate = candidate.stackedDate || candidate.date || '';
+            const candParsed = parseStockQtyAndBaseDims(candidate, source);
+            const candDate = candidate.date || candidate.stackedDate || '';
             const candOwner = (candidate.owner || state.propertyName || 'Cupstone').trim().toLowerCase();
-            const candBaseDims = parseStockQtyAndBaseDims(candidate, source).baseDims.trim().toLowerCase();
+            const candDimsKey = candParsed.baseDims.trim().toLowerCase();
+            const candLogId = candidate.logId || 'Manual';
 
-            return list.find(x => {
-                if (x.id === excludeId) return false;
-                if (excludeSet && excludeSet.has(x.id)) return false;
-                if ((x.stack || 'Unstacked') !== candStack) return false;
-                if ((x.species || '') !== candSpecies) return false;
-                if ((x.stackedDate || x.date || '') !== candDate) return false;
-                if (((x.owner || state.propertyName || 'Cupstone').trim().toLowerCase()) !== candOwner) return false;
-                if (parseStockQtyAndBaseDims(x, source).baseDims.trim().toLowerCase() !== candBaseDims) return false;
-                if (source === 'cut') {
-                    if ((x.logId || '') !== (candidate.logId || '')) return false;
-                    if ((x.grade || '') !== (candidate.grade || '')) return false;
-                }
-                return true;
+            return list.find(other => {
+                if (other.id === excludeId) return false;
+                if (excludeSet && excludeSet.has(other.id)) return false;
+                if ((other.stack || 'Unstacked') !== (candidate.stack || 'Unstacked')) return false;
+                if (other.species !== candidate.species) return false;
+                if ((other.date || other.stackedDate || '') !== candDate) return false;
+                if (((other.owner || state.propertyName || 'Cupstone').trim().toLowerCase()) !== candOwner) return false;
+                if (source === 'cut' && (other.logId || 'Manual') !== candLogId) return false;
+                const otherParsed = parseStockQtyAndBaseDims(other, source);
+                return otherParsed.baseDims.trim().toLowerCase() === candDimsKey;
             }) || null;
         }
 
-        function mergeIntoExistingStockEntry(existing, incoming, source) {
-            const exParsed = parseStockQtyAndBaseDims(existing, source);
-            const inParsed = parseStockQtyAndBaseDims(incoming, source);
-            const totalQty = exParsed.qty + inParsed.qty;
-            const totalBf = Number(((Number(existing.bf) || 0) + (Number(incoming.bf) || 0)).toFixed(2));
-            existing.qty = totalQty;
-            existing.bf = totalBf;
-            const formatted = formatStockDimsWithQty(totalQty, exParsed.baseDims);
-            if (source === 'manual') {
-                existing.dims = formatted;
-            } else {
-                existing.dimsLabel = formatted;
-            }
-            return existing;
+        function mergeIntoExistingStockEntry(target, incoming, source) {
+            const tParsed = parseStockQtyAndBaseDims(target, source);
+            const iParsed = parseStockQtyAndBaseDims(incoming, source);
+            const newQty = tParsed.qty + iParsed.qty;
+            const newBf = Number(((Number(target.bf) || 0) + (Number(incoming.bf) || 0)).toFixed(2));
+            target.qty = newQty;
+            target.bf = newBf;
+            const formatted = formatStockDimsWithQty(newQty, tParsed.baseDims);
+            if (source === 'manual') target.dims = formatted;
+            else target.dimsLabel = formatted;
         }
 
         function setEditStockTab(tab) {
@@ -3314,38 +3359,6 @@
             document.getElementById('edit-stock-panel-move').classList.toggle('hidden', isEdit);
             document.getElementById('edit-stock-tab-edit').className = `py-2 rounded-lg text-xs transition ${isEdit ? 'font-extrabold bg-amber-500 text-slate-950' : 'font-bold text-slate-400 hover:text-slate-200'}`;
             document.getElementById('edit-stock-tab-move').className = `py-2 rounded-lg text-xs transition ${!isEdit ? 'font-extrabold bg-sky-500 text-slate-950' : 'font-bold text-slate-400 hover:text-slate-200'}`;
-            if (!isEdit) updateMoveStockPreview();
-        }
-
-        function onEditStockQtyChange() {
-            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
-            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
-            const newQty = Math.max(1, Number(document.getElementById('edit-stock-qty').value) || 1);
-            const dimsInput = document.getElementById('edit-stock-dims');
-            const baseDims = dimsInput.value.replace(/^\d+x\s+/i, '').trim();
-            dimsInput.value = formatStockDimsWithQty(newQty, baseDims);
-            if (origBf > 0) {
-                const perBoard = origBf / origQty;
-                document.getElementById('edit-stock-bf').value = Number((perBoard * newQty).toFixed(1));
-            }
-        }
-
-        function updateMoveStockPreview() {
-            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
-            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
-            const moveInput = document.getElementById('move-stock-qty');
-            let moveQty = Math.round(Number(moveInput.value) || 1);
-            if (moveQty < 1) moveQty = 1;
-            if (moveQty > origQty) moveQty = origQty;
-            const remQty = origQty - moveQty;
-            const moveBf = Number(((origBf / origQty) * moveQty).toFixed(1));
-            const remBf = Math.max(0, Number((origBf - moveBf).toFixed(1)));
-            const previewEl = document.getElementById('move-stock-preview');
-            if (remQty === 0) {
-                previewEl.textContent = `Moving all ${moveQty} (${moveBf} BF)`;
-            } else {
-                previewEl.textContent = `Move ${moveQty} (${moveBf} BF) • Keep ${remQty} (${remBf} BF)`;
-            }
         }
 
         function openEditStockModal(source, id) {
@@ -3353,32 +3366,56 @@
             const item = list.find(x => x.id === id);
             if (!item) return;
 
-            const { qty, baseDims } = parseStockQtyAndBaseDims(item, source);
-            const totalBf = Number(item.bf) || 0;
+            const parsed = parseStockQtyAndBaseDims(item, source);
+            const origBf = Number(item.bf) || 0;
+            const millDate = item.date || item.stackedDate || new Date().toISOString().slice(0, 10);
 
             document.getElementById('edit-stock-source').value = source;
             document.getElementById('edit-stock-id').value = id;
-            document.getElementById('edit-stock-orig-qty').value = qty;
-            document.getElementById('edit-stock-orig-bf').value = totalBf;
+            document.getElementById('edit-stock-orig-qty').value = parsed.qty;
+            document.getElementById('edit-stock-orig-bf').value = origBf;
 
             populateSelect('edit-stock-species', getSortedSpeciesList(), item.species);
-            document.getElementById('edit-stock-qty').value = qty;
-            document.getElementById('edit-stock-dims').value = source === 'manual' ? (item.dims || '') : (item.dimsLabel || '');
-            document.getElementById('edit-stock-bf').value = totalBf;
+            document.getElementById('edit-stock-qty').value = parsed.qty;
+            document.getElementById('edit-stock-dims').value = parsed.baseDims;
+            document.getElementById('edit-stock-bf').value = origBf;
             document.getElementById('edit-stock-owner').value = item.owner || state.propertyName || 'Cupstone';
-            document.getElementById('edit-stock-date').value = item.stackedDate || item.date || new Date().toISOString().slice(0, 10);
+            document.getElementById('edit-stock-date').value = millDate;
 
-            const targetOptions = [...state.stacks];
-            if (!targetOptions.includes('Storage')) targetOptions.push('Storage');
-            if (source === 'cut' && !targetOptions.includes('Unstacked')) targetOptions.push('Unstacked');
-            populateSelect('edit-stock-stack', targetOptions, item.stack || state.stacks[0]);
-            document.getElementById('move-stock-qty').value = qty;
-            document.getElementById('move-stock-qty').max = qty;
-            document.getElementById('move-stock-date').value = item.stackedDate || item.date || new Date().toISOString().slice(0, 10);
-            document.getElementById('move-stock-summary').textContent = `${item.species} • ${qty}x ${baseDims} (${totalBf.toFixed(1)} BF) in ${item.stack}`;
+            const destStacks = [...state.stacks];
+            if (!destStacks.includes('Storage')) destStacks.push('Storage');
+            if (source === 'cut' && !destStacks.includes('Unstacked')) destStacks.push('Unstacked');
+            populateSelect('edit-stock-stack', destStacks, item.stack || destStacks[0]);
+
+            document.getElementById('move-stock-summary').textContent = `${item.species} • ${parsed.qty} ${parsed.qty === 1 ? 'pc' : 'pcs'} of ${parsed.baseDims} (${origBf.toFixed(1)} BF) in ${item.stack}`;
+            document.getElementById('move-stock-qty').max = parsed.qty;
+            document.getElementById('move-stock-qty').value = parsed.qty;
+            document.getElementById('move-stock-date').value = new Date().toISOString().slice(0, 10);
 
             setEditStockTab('edit');
+            updateMoveStockPreview();
             openModal('modal-edit-stock');
+        }
+
+        function onEditStockQtyChange() {
+            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
+            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
+            const newQty = Math.max(1, Math.round(Number(document.getElementById('edit-stock-qty').value) || 1));
+            if (origBf > 0) {
+                document.getElementById('edit-stock-bf').value = Number(((origBf / origQty) * newQty).toFixed(2));
+            }
+        }
+
+        function updateMoveStockPreview() {
+            const origQty = Math.max(1, Number(document.getElementById('edit-stock-orig-qty').value) || 1);
+            const origBf = Number(document.getElementById('edit-stock-orig-bf').value) || 0;
+            let moveQty = Math.round(Number(document.getElementById('move-stock-qty').value) || 1);
+            moveQty = Math.max(1, Math.min(origQty, moveQty));
+            const moveBf = origQty > 0 ? Number(((origBf / origQty) * moveQty).toFixed(1)) : origBf;
+            const remQty = origQty - moveQty;
+            document.getElementById('move-stock-preview').textContent = remQty > 0
+                ? `Moving ${moveQty} (${moveBf} BF) • Leaving ${remQty}`
+                : `Moving all ${moveQty} (${origBf.toFixed(1)} BF)`;
         }
 
         function saveEditedStockItem() {
@@ -3390,8 +3427,9 @@
 
             const newSpecies = document.getElementById('edit-stock-species').value;
             const newQty = Math.max(1, Math.round(Number(document.getElementById('edit-stock-qty').value) || 1));
-            const newDims = document.getElementById('edit-stock-dims').value.trim();
-            const newBf = Math.max(0.1, Number(document.getElementById('edit-stock-bf').value) || 0);
+            const newBaseDims = document.getElementById('edit-stock-dims').value.trim() || 'Board';
+            const newDims = formatStockDimsWithQty(newQty, newBaseDims);
+            const newBf = Math.max(0.1, Number(document.getElementById('edit-stock-bf').value) || 0.1);
             const newOwner = document.getElementById('edit-stock-owner').value.trim() || state.propertyName || 'Cupstone';
             const newDate = document.getElementById('edit-stock-date').value || new Date().toISOString().slice(0, 10);
 
@@ -3399,37 +3437,28 @@
             item.qty = newQty;
             item.bf = newBf;
             item.owner = newOwner;
+            item.date = newDate;
             item.stackedDate = newDate;
             if (source === 'manual') {
                 item.dims = newDims;
-                item.date = newDate;
             } else {
                 item.dimsLabel = newDims;
             }
-            const parsedThick = newDims.match(/(\d+(?:\.\d+)?)\s*"/);
-            if (parsedThick) item.thick = Number(parsedThick[1]);
+
             const thickLabel = getItemThickLabel(item, source);
             item.batchId = getOrCreateBatchId(item.stack, newSpecies, newDate, thickLabel);
 
-            const existingMatch = findMatchingStockEntry(list, source, item, item.id);
-            if (existingMatch) {
-                mergeIntoExistingStockEntry(existingMatch, item, source);
-                existingMatch.batchId = item.batchId;
-                const idx = list.findIndex(x => x.id === item.id);
-                if (idx >= 0) list.splice(idx, 1);
-                state.lastSpecies = newSpecies;
-                saveState();
-                closeModal('modal-edit-stock');
-                renderAll();
-                showToast(`Combined into ${existingMatch.qty} pcs (${existingMatch.bf.toFixed(1)} BF) in ${existingMatch.stack}`);
-                return;
+            const match = findMatchingStockEntry(list, source, item, item.id);
+            if (match) {
+                mergeIntoExistingStockEntry(match, item, source);
+                if (source === 'manual') state.manualStock = state.manualStock.filter(x => x.id !== item.id);
+                else state.cuts = state.cuts.filter(x => x.id !== item.id);
             }
 
-            state.lastSpecies = newSpecies;
             saveState();
             closeModal('modal-edit-stock');
             renderAll();
-            showToast(`Updated ${newSpecies} entry (Batch ${item.batchId})`);
+            showToast('Lumber entry updated');
         }
 
         function executeMoveStockItem() {
@@ -3439,74 +3468,67 @@
             const item = list.find(x => x.id === id);
             if (!item) return;
 
-            const { qty: origQty, baseDims } = parseStockQtyAndBaseDims(item, source);
+            const parsed = parseStockQtyAndBaseDims(item, source);
+            const origQty = parsed.qty;
             const origBf = Number(item.bf) || 0;
-            const moveQty = Math.min(origQty, Math.max(1, Math.round(Number(document.getElementById('move-stock-qty').value) || 1)));
+            let moveQty = Math.round(Number(document.getElementById('move-stock-qty').value) || origQty);
+            moveQty = Math.max(1, Math.min(origQty, moveQty));
+
             const destStack = document.getElementById('edit-stock-stack').value;
             const moveDate = document.getElementById('move-stock-date').value || new Date().toISOString().slice(0, 10);
+            const origMillDate = item.date || item.stackedDate || moveDate;
             const thickLabel = getItemThickLabel(item, source);
-            const destBatchId = destStack === 'Unstacked' ? '' : getOrCreateBatchId(destStack, item.species, moveDate, thickLabel);
+            const destBatchId = destStack === 'Unstacked' ? '' : getOrCreateBatchId(destStack, item.species, origMillDate, thickLabel);
 
             if (moveQty >= origQty) {
                 item.stack = destStack;
-                item.stackedDate = destStack === 'Unstacked' ? '' : moveDate;
+                item.date = origMillDate;
+                item.stackedDate = destStack === 'Unstacked' ? '' : origMillDate;
+                item.movedDate = destStack === 'Unstacked' ? '' : moveDate;
                 item.batchId = destBatchId;
-                if (source === 'manual') item.date = moveDate;
 
-                const existingMatch = destStack !== 'Unstacked' ? findMatchingStockEntry(list, source, item, item.id) : null;
-                if (existingMatch) {
-                    mergeIntoExistingStockEntry(existingMatch, item, source);
-                    existingMatch.batchId = destBatchId;
-                    const idx = list.findIndex(x => x.id === item.id);
-                    if (idx >= 0) list.splice(idx, 1);
-                    saveState();
-                    closeModal('modal-edit-stock');
-                    renderAll();
-                    showToast(`Combined into ${existingMatch.qty} pcs in ${destStack}${destBatchId ? ` (${destBatchId})` : ''}`);
-                    return;
+                const match = findMatchingStockEntry(list, source, item, item.id);
+                if (match) {
+                    mergeIntoExistingStockEntry(match, item, source);
+                    if (source === 'manual') state.manualStock = state.manualStock.filter(x => x.id !== item.id);
+                    else state.cuts = state.cuts.filter(x => x.id !== item.id);
                 }
 
                 saveState();
                 closeModal('modal-edit-stock');
                 renderAll();
-                showToast(`Moved all ${origQty} boards to ${destStack}${destBatchId ? ` (${destBatchId})` : ''}`);
+                showToast(`Moved ${origQty} ${origQty === 1 ? 'pc' : 'pcs'} to ${destStack}`);
                 return;
             }
 
             const remQty = origQty - moveQty;
             const moveBf = Number(((origBf / origQty) * moveQty).toFixed(2));
-            const remBf = Math.max(0.1, Number((origBf - moveBf).toFixed(2)));
+            const remBf = Number((origBf - moveBf).toFixed(2));
 
-            // Update existing entry with remaining boards
             item.qty = remQty;
             item.bf = remBf;
-            if (source === 'manual') {
-                item.dims = formatStockDimsWithQty(remQty, baseDims);
-            } else {
-                item.dimsLabel = formatStockDimsWithQty(remQty, baseDims);
-            }
+            const remFormatted = formatStockDimsWithQty(remQty, parsed.baseDims);
+            if (source === 'manual') item.dims = remFormatted;
+            else item.dimsLabel = remFormatted;
 
-            // Create new entry in destination stack for moved boards
+            const movedFormatted = formatStockDimsWithQty(moveQty, parsed.baseDims);
             const movedItem = {
                 ...item,
                 id: `${source === 'manual' ? 'stk' : 'cut'}-${Date.now()}`,
                 qty: moveQty,
                 bf: moveBf,
                 stack: destStack,
-                stackedDate: destStack === 'Unstacked' ? '' : moveDate,
+                date: origMillDate,
+                stackedDate: destStack === 'Unstacked' ? '' : origMillDate,
+                movedDate: destStack === 'Unstacked' ? '' : moveDate,
                 batchId: destBatchId
             };
-            if (source === 'manual') {
-                movedItem.dims = formatStockDimsWithQty(moveQty, baseDims);
-                movedItem.date = moveDate;
-            } else {
-                movedItem.dimsLabel = formatStockDimsWithQty(moveQty, baseDims);
-            }
+            if (source === 'manual') movedItem.dims = movedFormatted;
+            else movedItem.dimsLabel = movedFormatted;
 
-            const existingMatch = destStack !== 'Unstacked' ? findMatchingStockEntry(list, source, movedItem, item.id) : null;
-            if (existingMatch) {
-                mergeIntoExistingStockEntry(existingMatch, movedItem, source);
-                existingMatch.batchId = destBatchId;
+            const match = findMatchingStockEntry(list, source, movedItem);
+            if (match) {
+                mergeIntoExistingStockEntry(match, movedItem, source);
             } else {
                 list.unshift(movedItem);
             }
@@ -3514,17 +3536,112 @@
             saveState();
             closeModal('modal-edit-stock');
             renderAll();
-            showToast(`Moved ${moveQty} to ${destStack}${destBatchId ? ` (${destBatchId})` : ''} • ${remQty} left in place`);
+            showToast(`Moved ${moveQty} ${moveQty === 1 ? 'pc' : 'pcs'} to ${destStack}, left ${remQty} in place`);
+        }
+
+        function openMoveBatchModal(stackName, batchId) {
+            const allStacked = getAllStackedItems();
+            const batchItems = allStacked.filter(x => x.stack === stackName && x.batchId === batchId);
+            if (!batchItems.length) return showToast('No items found in that batch');
+
+            const first = batchItems[0];
+            const totalPcs = batchItems.reduce((s, x) => s + (Number(x.qty) || 1), 0);
+            const totalBf = batchItems.reduce((s, x) => s + (Number(x.bf) || 0), 0);
+
+            document.getElementById('move-batch-orig-stack').value = stackName;
+            document.getElementById('move-batch-id').value = batchId;
+            document.getElementById('move-batch-subtitle').textContent = `${batchId} • ${stackName}`;
+            document.getElementById('move-batch-summary').textContent = `${first.species} • ${first.thickLabel} • ${totalPcs} ${totalPcs === 1 ? 'pc' : 'pcs'} (${totalBf.toFixed(1)} BF) • Milled / Stickered ${first.stackedDate || 'Undated'}`;
+
+            const destStacks = [...state.stacks];
+            if (!destStacks.includes('Storage')) destStacks.push('Storage');
+            const defaultDest = destStacks.find(s => s !== stackName) || destStacks[0];
+            populateSelect('move-batch-dest', destStacks, defaultDest);
+            document.getElementById('move-batch-date').value = new Date().toISOString().slice(0, 10);
+            openModal('modal-move-batch');
+        }
+
+        function executeMoveBatch() {
+            const origStack = document.getElementById('move-batch-orig-stack').value;
+            const origBatchId = document.getElementById('move-batch-id').value;
+            const destStack = document.getElementById('move-batch-dest').value;
+            const moveDate = document.getElementById('move-batch-date').value || new Date().toISOString().slice(0, 10);
+
+            if (!destStack || destStack === origStack) {
+                return showToast('Choose a different destination stack');
+            }
+
+            let movedEntries = 0;
+            let movedBf = 0;
+            let lastDestBatchId = '';
+
+            const moveListItems = (list, source) => {
+                const toRemoveIds = new Set();
+                list.forEach(item => {
+                    const millDate = item.date || item.stackedDate || '';
+                    const thickLabel = getItemThickLabel(item, source);
+                    const currentBatchId = item.batchId || getOrCreateBatchId(item.stack, item.species, millDate, thickLabel);
+                    if (item.stack === origStack && currentBatchId === origBatchId) {
+                        const destBatchId = getOrCreateBatchId(destStack, item.species, millDate, thickLabel);
+                        item.stack = destStack;
+                        item.date = millDate;
+                        item.stackedDate = millDate;
+                        item.movedDate = moveDate;
+                        item.batchId = destBatchId;
+                        lastDestBatchId = destBatchId;
+                        movedEntries += 1;
+                        movedBf += Number(item.bf) || 0;
+
+                        const match = findMatchingStockEntry(list, source, item, item.id, toRemoveIds);
+                        if (match) {
+                            mergeIntoExistingStockEntry(match, item, source);
+                            toRemoveIds.add(item.id);
+                        }
+                    }
+                });
+                if (toRemoveIds.size > 0) {
+                    if (source === 'manual') state.manualStock = state.manualStock.filter(x => !toRemoveIds.has(x.id));
+                    else state.cuts = state.cuts.filter(x => !toRemoveIds.has(x.id));
+                }
+            };
+
+            moveListItems(state.cuts, 'cut');
+            moveListItems(state.manualStock, 'manual');
+
+            if (movedEntries > 0) {
+                if (lastDestBatchId) {
+                    state.moistureLogs.forEach(m => {
+                        if (m.stack === origStack && m.cohortKey === origBatchId) {
+                            m.stack = destStack;
+                            m.cohortKey = lastDestBatchId;
+                        }
+                    });
+                }
+                saveState();
+                closeModal('modal-move-batch');
+                renderAll();
+                showToast(`Moved batch (${movedBf.toFixed(1)} BF) to ${destStack} (${lastDestBatchId})`);
+            } else {
+                closeModal('modal-move-batch');
+                showToast('No items found in that batch');
+            }
+        }
+
+        function deleteCurrentEditedStockItem() {
+            const source = document.getElementById('edit-stock-source').value;
+            const id = document.getElementById('edit-stock-id').value;
+            closeModal('modal-edit-stock');
+            confirmDeleteStockItem(source, id);
         }
 
         function confirmDeleteStockItem(source, id) {
             const list = source === 'manual' ? state.manualStock : state.cuts;
             const item = list.find(x => x.id === id);
             if (!item) return;
-            const label = source === 'manual' ? (item.dims || '') : (item.dimsLabel || '');
+            const parsed = parseStockQtyAndBaseDims(item, source);
             openConfirmItemDeleteModal(
                 'Delete Lumber Entry?',
-                `Remove ${item.species} • ${label} (${Number(item.bf).toFixed(1)} BF) from ${item.stack}?`,
+                `Remove ${parsed.qty} ${parsed.qty === 1 ? 'pc' : 'pcs'} of ${item.species} (${parsed.baseDims}, ${Number(item.bf).toFixed(1)} BF) from ${item.stack}?`,
                 () => {
                     if (source === 'manual') {
                         state.manualStock = state.manualStock.filter(x => x.id !== id);
@@ -3538,18 +3655,13 @@
             );
         }
 
-        function deleteCurrentEditedStockItem() {
-            const source = document.getElementById('edit-stock-source').value;
-            const id = document.getElementById('edit-stock-id').value;
-            closeModal('modal-edit-stock');
-            confirmDeleteStockItem(source, id);
-        }
-
         function openAddStockModal() {
             const speciesList = getSortedSpeciesList();
             const defaultSp = speciesList.includes(state.lastSpecies) ? state.lastSpecies : speciesList[0];
             populateSelect('stock-species', speciesList, defaultSp);
-            populateSelect('stock-stack', state.stacks);
+            const stackOptions = [...state.stacks];
+            if (!stackOptions.includes('Storage')) stackOptions.push('Storage');
+            populateSelect('stock-stack', stackOptions, stackOptions[0]);
             document.getElementById('stock-thick').value = '1';
             document.getElementById('stock-width').value = 6;
             document.getElementById('stock-length').value = state.defaultLength || 10;
@@ -3577,14 +3689,14 @@
             const length = Number(document.getElementById('stock-length').value) || 8;
             const qty = Math.max(1, Math.round(Number(document.getElementById('stock-qty').value) || 1));
             const bf = calculateBoardFeet(thick, width, length, qty);
-            if (bf <= 0) return showToast('Enter valid board dimensions');
-            const dims = `${qty > 1 ? qty + 'x ' : ''}${thick}" × ${width}" × ${length}'`;
             const owner = document.getElementById('stock-owner').value.trim() || state.propertyName || 'Cupstone';
-            const stackedDate = document.getElementById('stock-stacked-date').value || new Date().toISOString().slice(0, 10);
+            const millDate = document.getElementById('stock-stacked-date').value || new Date().toISOString().slice(0, 10);
+            const baseDims = `${thick}" × ${width}" × ${length}'`;
+            const dims = formatStockDimsWithQty(qty, baseDims);
             const thickLabel = formatThicknessLabel(thick, false);
-            const batchId = getOrCreateBatchId(stack, species, stackedDate, thickLabel);
+            const batchId = getOrCreateBatchId(stack, species, millDate, thickLabel);
 
-            const newEntry = {
+            const entry = {
                 id: `stk-${Date.now()}`,
                 owner,
                 treeTag: 'Manual',
@@ -3593,42 +3705,39 @@
                 species,
                 stack,
                 thick,
-                width,
-                length,
                 qty,
                 dims,
                 bf,
-                batchId,
-                stackedDate,
-                date: stackedDate
+                date: millDate,
+                stackedDate: millDate,
+                batchId
             };
 
-            const existingMatch = findMatchingStockEntry(state.manualStock, 'manual', newEntry);
+            const existingMatch = findMatchingStockEntry(state.manualStock, 'manual', entry);
             if (existingMatch) {
-                mergeIntoExistingStockEntry(existingMatch, newEntry, 'manual');
+                mergeIntoExistingStockEntry(existingMatch, entry, 'manual');
                 existingMatch.batchId = batchId;
                 state.lastSpecies = species;
                 saveState();
                 closeModal('modal-stock');
                 renderAll();
-                showToast(`Combined into ${existingMatch.qty} pcs (${existingMatch.bf.toFixed(1)} BF) in ${stack} — Batch ${batchId}`);
+                showToast(`Combined into ${existingMatch.qty} pcs (${existingMatch.bf.toFixed(1)} BF) in ${stack}`);
                 return;
             }
 
-            state.manualStock.unshift(newEntry);
+            state.manualStock.unshift(entry);
             state.lastSpecies = species;
             saveState();
             closeModal('modal-stock');
             renderAll();
-            showToast(`Added ${bf.toFixed(1)} BF to ${stack} — Batch ${batchId}`);
+            showToast(`Added ${bf.toFixed(1)} BF to ${stack} (${batchId})`);
         }
 
-        function openMoistureModal(stackName, cohortKey, subtitleLabel) {
+        function openMoistureModal(stackName, cohortKey, subtitle) {
             document.getElementById('mc-stack-name').value = stackName;
             document.getElementById('mc-cohort-key').value = cohortKey;
-            document.getElementById('mc-modal-subtitle').textContent = subtitleLabel || `${stackName} • Batch ${cohortKey}`;
-            const latest = getLatestMoisture(stackName, cohortKey);
-            document.getElementById('mc-reading-input').value = latest ? latest.mc : 14.0;
+            document.getElementById('mc-modal-subtitle').textContent = subtitle || `${stackName} • ${cohortKey}`;
+            document.getElementById('mc-reading-input').value = '14.0';
             document.getElementById('mc-date-input').value = new Date().toISOString().slice(0, 10);
             document.getElementById('mc-notes-input').value = '';
             renderMoistureHistory(stackName, cohortKey);
@@ -3636,17 +3745,17 @@
         }
 
         function renderMoistureHistory(stackName, cohortKey) {
-            const entries = state.moistureLogs.filter(m => m.stack === stackName && m.cohortKey === cohortKey);
-            const listEl = document.getElementById('mc-history-list');
-            if (entries.length === 0) {
-                listEl.innerHTML = `<p class="text-xs text-slate-500">No % MC checks recorded for this batch yet.</p>`;
+            const logs = state.moistureLogs.filter(m => m.stack === stackName && m.cohortKey === cohortKey);
+            const el = document.getElementById('mc-history-list');
+            if (!logs.length) {
+                el.innerHTML = `<p class="text-xs text-slate-500">No readings recorded for this batch yet.</p>`;
                 return;
             }
-            listEl.innerHTML = entries.map(m => `
+            el.innerHTML = logs.map(m => `
                 <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
                     <div>
-                        <span class="font-extrabold ${m.mc <= 10 ? 'text-emerald-400' : 'text-sky-400'}">${m.mc}% MC</span>
-                        <span class="text-slate-400 ml-1.5">${m.date}</span>
+                        <span class="font-extrabold text-sky-300">${m.mc}% MC</span>
+                        <span class="text-slate-400"> &bull; ${m.date}</span>
                         ${m.notes ? `<p class="text-[11px] text-slate-400 mt-0.5">${m.notes}</p>` : ''}
                     </div>
                     <button type="button" onclick="deleteMoistureLog('${m.id}')" class="text-rose-400 font-bold px-1.5">&times;</button>
@@ -3674,7 +3783,7 @@
             renderMoistureHistory(stack, cohortKey);
             renderStock();
             document.getElementById('mc-notes-input').value = '';
-            showToast(`Logged ${mc}% MC for ${stack}`);
+            showToast(`Saved ${mc}% MC reading`);
         }
 
         function deleteMoistureLog(id) {
@@ -3687,7 +3796,21 @@
             showToast('Moisture reading removed');
         }
 
-        // ==================== SETTINGS & CUSTOMIZATION ====================
+        // ==================== SETTINGS & CONFIRM DIALOGS ====================
+        function openConfirmItemDeleteModal(title, desc, callback) {
+            document.getElementById('confirm-item-delete-title').textContent = title;
+            document.getElementById('confirm-item-delete-desc').textContent = desc;
+            pendingItemDeleteCallback = callback;
+            openModal('modal-confirm-item-delete');
+        }
+
+        function executeConfirmedItemDelete() {
+            const cb = pendingItemDeleteCallback;
+            pendingItemDeleteCallback = null;
+            closeModal('modal-confirm-item-delete');
+            if (typeof cb === 'function') cb();
+        }
+
         function openSettingsModal() {
             document.getElementById('set-property-name').value = state.propertyName || 'Cupstone';
             document.getElementById('set-default-rule').value = state.defaultRule || 'Int 1/4';
@@ -3695,97 +3818,45 @@
             document.getElementById('set-trim-allowance').value = String(state.trimAllowance ?? 12);
             document.getElementById('set-blade-threshold').value = state.bladeAlertThreshold || 1500;
             document.getElementById('set-apps-script-url').value = state.appsScriptUrl || '';
-            updateBoundarySettingsUI();
             renderSettingsLists();
+            updateBoundarySettingsUI();
             openModal('modal-settings');
         }
 
         function renderSettingsLists() {
             document.getElementById('settings-stands-list').innerHTML = state.stands.map((st, i) => `
-                <span class="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                    ${st}
-                    <button type="button" onclick="removeStandName(${i})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&times;</button>
+                <span class="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <span>${st}</span>
+                    <button type="button" onclick="removeStandName(${i})" class="text-rose-400 hover:text-rose-300 font-extrabold">&times;</button>
                 </span>
             `).join('');
 
             document.getElementById('settings-stacks-list').innerHTML = state.stacks.map((st, i) => `
-                <span class="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                    ${st}
-                    <button type="button" onclick="removeStackName(${i})" class="text-rose-400 hover:text-rose-300 font-bold px-1">&times;</button>
+                <span class="px-2.5 py-1 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <span>${st}</span>
+                    <button type="button" onclick="removeStackName(${i})" class="text-rose-400 hover:text-rose-300 font-extrabold">&times;</button>
                 </span>
             `).join('');
 
-            document.getElementById('settings-blades-list').innerHTML = state.blades.map((b, i) => `
-                <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5">
-                    <input type="text" value="${b.name.replace(/"/g, '&quot;')}" onchange="renameBladeInSettings(${i}, this.value)" class="flex-1 bg-transparent text-xs font-bold text-slate-200 focus:outline-none focus:text-amber-300">
-                    <div class="flex items-center gap-1.5 shrink-0">
-                        ${b.active ? `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">On Mill</span>` : `<button type="button" onclick="setActiveBladeFromSettings('${b.id}')" class="px-2 py-0.5 rounded-lg bg-slate-800 text-[10px] font-bold text-slate-300">Mount</button>`}
-                        <button type="button" onclick="removeBladeInSettings(${i})" class="text-rose-400 hover:text-rose-300 text-xs font-bold px-1">&times;</button>
-                    </div>
+            document.getElementById('settings-blades-list').innerHTML = state.blades.map(b => `
+                <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-slate-200">${b.name} ${b.active ? '<span class="text-amber-400">(Active)</span>' : ''}</span>
+                    <button type="button" onclick="removeBladeFromSettings('${b.id}')" class="text-rose-400 font-bold px-1">&times;</button>
                 </div>
             `).join('');
 
             document.getElementById('settings-species-list').innerHTML = getSortedSpeciesList().map(sp => {
-                const price = state.speciesPrices[sp];
+                const safeSp = sp.replace(/'/g, "\\'");
                 return `
                 <div class="flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5">
-                    <span class="text-xs font-bold text-slate-200">${sp}</span>
-                    <div class="flex items-center gap-1.5">
-                        <span class="text-xs text-slate-400">$</span>
-                        <input type="number" step="0.25" value="${price}" onchange="updateSpeciesPrice('${sp.replace(/'/g, "\\'")}', this.value)" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-amber-400 text-right">
-                        <button type="button" onclick="removeSpecies('${sp.replace(/'/g, "\\'")}')" class="text-rose-400 text-xs font-bold px-1">&times;</button>
+                    <span class="text-xs font-bold text-slate-200 truncate">${sp}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <span class="text-[11px] text-slate-400">$</span>
+                        <input type="number" step="0.25" value="${Number(state.speciesPrices[sp] || 0).toFixed(2)}" onchange="updateSpeciesPrice('${safeSp}', this.value)" class="w-16 bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-amber-400 text-right">
+                        <button type="button" onclick="removeSpecies('${safeSp}')" class="text-rose-400 font-bold px-1">&times;</button>
                     </div>
-                </div>
-            `;
+                </div>`;
             }).join('');
-        }
-
-        function addBladeFromSettings() {
-            const name = document.getElementById('settings-new-blade-name').value.trim();
-            if (!name) return;
-            state.blades.push({ id: `blade-${Date.now()}`, name, bfCut: 0, strikes: 0, active: false });
-            document.getElementById('settings-new-blade-name').value = '';
-            saveState();
-            renderSettingsLists();
-            renderSawing();
-            showToast(`Added blade "${name}"`);
-        }
-
-        function renameBladeInSettings(idx, val) {
-            const trimmed = val.trim();
-            if (!trimmed || !state.blades[idx]) return;
-            state.blades[idx].name = trimmed;
-            saveState();
-            renderSawing();
-            showToast('Blade name updated');
-        }
-
-        function setActiveBladeFromSettings(id) {
-            state.blades.forEach(b => b.active = (b.id === id));
-            saveState();
-            renderSettingsLists();
-            renderSawing();
-            showToast('Mounted blade on mill');
-        }
-
-        function removeBladeInSettings(idx) {
-            if (state.blades.length <= 1) return showToast('Keep at least one blade');
-            const target = state.blades[idx];
-            if (!target) return;
-            openConfirmItemDeleteModal(
-                `Delete Blade "${target.name}"?`,
-                `Are you sure you want to remove "${target.name}" from your blade list?`,
-                () => {
-                    const wasActive = target.active;
-                    state.blades.splice(idx, 1);
-                    if (wasActive && state.blades[0]) state.blades[0].active = true;
-                    saveState();
-                    renderSettingsLists();
-                    renderSawing();
-                    updateBladeAlertBadges();
-                    showToast(`Deleted "${target.name}"`);
-                }
-            );
         }
 
         function savePropertySettings() {
@@ -3800,16 +3871,33 @@
             state.trimAllowance = Number(document.getElementById('set-trim-allowance').value) || 0;
             state.bladeAlertThreshold = Number(document.getElementById('set-blade-threshold').value) || 1500;
             saveState();
-            renderAll();
+            updateBladeAlertBadges();
+        }
+
+        function addBladeFromSettings() {
+            const name = document.getElementById('settings-new-blade-name').value.trim();
+            if (!name) return;
+            state.blades.push({ id: `blade-${Date.now()}`, name, bfCut: 0, strikes: 0, active: false });
+            document.getElementById('settings-new-blade-name').value = '';
+            saveState();
+            renderSettingsLists();
+            showToast(`Added blade "${name}"`);
+        }
+
+        function removeBladeFromSettings(id) {
+            if (state.blades.length <= 1) return showToast('Keep at least one blade');
+            state.blades = state.blades.filter(b => b.id !== id);
+            if (!state.blades.some(b => b.active)) state.blades[0].active = true;
+            saveState();
+            renderSettingsLists();
+            renderSawing();
+            showToast('Blade removed');
         }
 
         function addStandName() {
             const val = document.getElementById('new-stand-name').value.trim();
             if (!val) return;
-            if (state.stands.includes(val)) {
-                showToast('Stand name already exists');
-                return;
-            }
+            if (state.stands.includes(val)) return showToast('Stand name already exists');
             state.stands.push(val);
             document.getElementById('new-stand-name').value = '';
             saveState();
@@ -3818,35 +3906,19 @@
             showToast(`Added stand "${val}"`);
         }
 
-        function openConfirmItemDeleteModal(title, desc, onConfirm) {
-            document.getElementById('confirm-item-delete-title').textContent = title;
-            document.getElementById('confirm-item-delete-desc').textContent = desc;
-            pendingItemDeleteCallback = onConfirm;
-            openModal('modal-confirm-item-delete');
-        }
-
-        function executeConfirmedItemDelete() {
-            closeModal('modal-confirm-item-delete');
-            if (typeof pendingItemDeleteCallback === 'function') {
-                const fn = pendingItemDeleteCallback;
-                pendingItemDeleteCallback = null;
-                fn();
-            }
-        }
-
         function removeStandName(idx) {
             if (state.stands.length <= 1) return showToast('Keep at least one stand');
             const name = state.stands[idx];
             openConfirmItemDeleteModal(
-                `Delete Stand "${name}"?`,
-                `Are you sure you want to remove "${name}" from your Timber Stand list?`,
+                `Remove Stand "${name}"?`,
+                'Existing trees keep their saved stand label, but this stand will be removed from the dropdown list.',
                 () => {
                     state.stands.splice(idx, 1);
                     if (selectedStandFilter === name) selectedStandFilter = 'All';
                     saveState();
                     renderSettingsLists();
                     renderAll();
-                    showToast(`Deleted stand "${name}"`);
+                    showToast(`Removed stand "${name}"`);
                 }
             );
         }
@@ -3854,10 +3926,7 @@
         function addStackName() {
             const val = document.getElementById('new-stack-name').value.trim();
             if (!val) return;
-            if (state.stacks.includes(val)) {
-                showToast('Stack name already exists');
-                return;
-            }
+            if (state.stacks.includes(val)) return showToast('Stack name already exists');
             state.stacks.push(val);
             document.getElementById('new-stack-name').value = '';
             saveState();
@@ -3870,14 +3939,14 @@
             if (state.stacks.length <= 1) return showToast('Keep at least one stack');
             const name = state.stacks[idx];
             openConfirmItemDeleteModal(
-                `Delete Stack "${name}"?`,
-                `Are you sure you want to remove "${name}" from your Drying Stack list?`,
+                `Remove Stack "${name}"?`,
+                'Remove this stack name from your drying stacks list?',
                 () => {
                     state.stacks.splice(idx, 1);
                     saveState();
                     renderSettingsLists();
                     renderAll();
-                    showToast(`Deleted stack "${name}"`);
+                    showToast(`Removed stack "${name}"`);
                 }
             );
         }
@@ -3889,68 +3958,106 @@
         }
 
         function addCustomSpecies() {
-            const sp = document.getElementById('new-species-name').value.trim();
-            const price = Number(document.getElementById('new-species-price').value) || 4.00;
-            if (!sp) return;
-            state.speciesPrices[sp] = price;
+            const name = document.getElementById('new-species-name').value.trim();
+            const price = Math.max(0, Number(document.getElementById('new-species-price').value) || 3.5);
+            if (!name) return;
+            state.speciesPrices[name] = price;
             document.getElementById('new-species-name').value = '';
             saveState();
             renderSettingsLists();
-            showToast(`Added ${sp} ($${price}/BF)`);
+            showToast(`Added ${name} ($${price.toFixed(2)}/BF)`);
         }
 
         function removeSpecies(sp) {
-            if (Object.keys(state.speciesPrices).length <= 1) return;
+            if (Object.keys(state.speciesPrices).length <= 1) return showToast('Keep at least one species');
             openConfirmItemDeleteModal(
-                `Delete Species "${sp}"?`,
-                `Are you sure you want to remove "${sp}" from your Species & Pricing list?`,
+                `Remove "${sp}"?`,
+                `Remove ${sp} from your species list?`,
                 () => {
                     delete state.speciesPrices[sp];
                     saveState();
                     renderSettingsLists();
-                    showToast(`Deleted "${sp}"`);
+                    showToast(`Removed ${sp}`);
                 }
             );
         }
 
-        // ==================== PHOTO COMPRESSION ====================
-        function handlePhotoUpload(e, target) {
-            const file = e.target.files[0];
+        function openSyncHelpModal() {
+            openModal('modal-sync-help');
+        }
+
+        function confirmClearAllData() {
+            openModal('modal-confirm-clear');
+        }
+
+        function executeClearAllData() {
+            state.trees = [];
+            state.logs = [];
+            state.cuts = [];
+            state.manualStock = [];
+            state.moistureLogs = [];
+            state.maintenanceLogs = [];
+            state.batchRegistry = {};
+            state.nextBatchNum = 101;
+            activeSawingLogId = '';
+            expandedLogs = {};
+            saveState(true);
+            closeModal('modal-confirm-clear');
+            closeModal('modal-settings');
+            renderAll();
+            showToast('Local data cleared');
+        }
+
+        // ==================== HELPERS & PHOTO COMPRESSION ====================
+        function populateSelect(selectId, items, selectedVal = '') {
+            const el = document.getElementById(selectId);
+            if (!el) return;
+            el.innerHTML = items.map(item => `<option value="${item}" ${item === selectedVal ? 'selected' : ''}>${item}</option>`).join('');
+            if (selectedVal && items.includes(selectedVal)) el.value = selectedVal;
+        }
+
+        function handlePhotoUpload(event, target) {
+            const file = event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = ev => {
+            reader.onload = e => {
                 const img = new Image();
                 img.onload = () => {
+                    const maxDim = 900;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w >= h) { h = Math.round(h * (maxDim / w)); w = maxDim; }
+                        else { w = Math.round(w * (maxDim / h)); h = maxDim; }
+                    }
                     const canvas = document.createElement('canvas');
-                    const maxW = 800;
-                    const scale = Math.min(1, maxW / img.width);
-                    canvas.width = img.width * scale;
-                    canvas.height = img.height * scale;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.72);
                     if (target === 'tree') {
-                        tempTreePhoto = dataUrl;
+                        tempTreePhoto = compressed;
                         const prev = document.getElementById('tree-photo-preview');
-                        prev.src = dataUrl;
+                        prev.src = compressed;
                         prev.classList.remove('hidden');
                     } else {
-                        tempLogPhoto = dataUrl;
+                        tempLogPhoto = compressed;
                         const prev = document.getElementById('log-photo-preview');
-                        prev.src = dataUrl;
+                        prev.src = compressed;
                         prev.classList.remove('hidden');
                     }
                 };
-                img.src = ev.target.result;
+                img.src = e.target.result;
             };
             reader.readAsDataURL(file);
         }
 
-        // ==================== CLOUD SYNC & EXCEL EXPORT ====================
+        // ==================== SYNC, RESTORE & EXCEL EXPORT ====================
         function buildSyncPayload() {
             const woodsRows = state.trees.map(t => [
-                t.tag, t.stand, t.species, t.purpose, t.status, t.dbh, t.height,
-                estimateStandingTreeBF(t.dbh, t.height), t.lat || '', t.lng || '', t.notes || ''
+                t.tag, t.stand, t.species, t.purpose || '', t.status,
+                t.dbh, t.height, estimateStandingTreeBF(t.dbh, t.height),
+                t.lat ?? '', t.lng ?? '', t.notes || ''
             ]);
             const yardRows = state.logs.map(l => [
                 l.id, l.owner || state.propertyName || 'Cupstone', getTreeTagById(l.treeId), getTreeStandById(l.treeId),
@@ -3959,47 +4066,49 @@
             const sawingRows = state.cuts.map(c => {
                 const src = getLogSourceInfo(c.logId);
                 const parsed = parseStockQtyAndBaseDims(c, 'cut');
-                return [c.date, c.owner || src.owner, c.treeTag || src.treeTag, c.stand || src.stand, c.logId, c.species, parsed.qty, parsed.baseDims, c.bf, c.grade, c.stack || 'Unstacked', c.stackedDate || ''];
+                const millDate = c.date || c.stackedDate || '';
+                return [millDate, c.owner || src.owner, c.treeTag || src.treeTag, c.stand || src.stand, c.logId, c.species, parsed.qty, parsed.baseDims, c.bf, c.grade, c.stack || 'Unstacked'];
             });
             const stockRows = getAllStackedItems().map(x => {
                 const unitPrice = Number(state.speciesPrices[x.species]) || 3.5;
-                return [x.stack, x.stackedDate, x.owner, x.treeTag, x.stand, x.logId, x.species, x.qty, x.dims, x.bf, Math.round(x.bf * unitPrice), x.stackedDate];
+                return [x.stack, x.batchId, x.stackedDate, x.owner, x.treeTag, x.stand, x.logId, x.species, x.qty, x.dims, x.bf, Math.round(x.bf * unitPrice)];
             });
-            const maintenanceRows = state.maintenanceLogs.map(m => [
-                'Mill Service', m.action, `${m.hours} hrs`, '', '', m.date, m.notes || ''
-            ]).concat(state.blades.map(b => [
-                'Bandsaw Blade', b.name, b.active ? 'Mounted on Mill' : 'Spare', Math.round(b.bfCut), b.strikes, '', ''
-            ]));
+            const maintenanceRows = [
+                ...state.blades.map(b => ['Blade', b.name, b.active ? 'Mounted' : 'Spare', Math.round(b.bfCut), b.strikes, '', '']),
+                ...state.maintenanceLogs.map(m => ['Service', m.action, `${m.hours} hrs`, '', '', m.date, m.notes || ''])
+            ];
 
             const photos = [];
-            state.trees.forEach(t => { if (t.photo) photos.push({ type: 'Tree', id: t.tag, dataUrl: t.photo }); });
-            state.logs.forEach(l => { if (l.photo) photos.push({ type: 'Log', id: l.id, dataUrl: l.photo }); });
+            const cleanTrees = state.trees.map(t => {
+                if (t.photo && t.photo.startsWith('data:image')) {
+                    photos.push({ filename: `Tree_${t.tag}_${t.id}.jpg`, dataUrl: t.photo });
+                }
+                return { ...t, photo: '' };
+            });
+            const cleanLogs = state.logs.map(l => {
+                if (l.photo && l.photo.startsWith('data:image')) {
+                    photos.push({ filename: `Log_${l.id}.jpg`, dataUrl: l.photo });
+                }
+                return { ...l, photo: '' };
+            });
 
-            const strippedState = {
+            const rawState = {
                 ...state,
                 boundaryGeo: null,
-                trees: state.trees.map(t => ({ ...t, photo: '' })),
-                logs: state.logs.map(l => ({ ...l, photo: '' }))
+                trees: cleanTrees,
+                logs: cleanLogs
             };
 
-            return {
-                propertyName: state.propertyName,
-                woodsRows,
-                yardRows,
-                sawingRows,
-                stockRows,
-                maintenanceRows,
-                photos,
-                fullStateJson: JSON.stringify(strippedState)
-            };
+            return { woodsRows, yardRows, sawingRows, stockRows, maintenanceRows, rawState, photos };
         }
 
         function saveAppsScriptUrlAndSync() {
-            state.appsScriptUrl = document.getElementById('set-apps-script-url').value.trim();
+            const url = document.getElementById('set-apps-script-url').value.trim();
+            state.appsScriptUrl = url;
             saveState(true);
-            if (!state.appsScriptUrl) {
+            if (!url) {
                 setSyncStatus('local', 'Local Only');
-                showToast('URL cleared — running locally');
+                showToast('Cleared sync URL (Local Only)');
                 return;
             }
             syncToGoogleSheet();
@@ -4008,7 +4117,7 @@
         function manualSyncNow() {
             if (!state.appsScriptUrl) {
                 openSettingsModal();
-                showToast('Add your Google Apps Script /exec URL in Settings');
+                showToast('Add your Google Apps Script URL in Settings');
                 return;
             }
             syncToGoogleSheet();
@@ -4022,60 +4131,76 @@
                 await fetch(state.appsScriptUrl, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: { 'Content-Type': 'text/plain' },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(payload)
                 });
                 setSyncStatus('synced', 'Synced');
-                showToast('Synced to Google Sheet & Drive');
+                showToast('Synced to Google Sheet!');
             } catch (err) {
-                console.error(err);
+                console.error('Sync failed', err);
                 setSyncStatus('error', 'Sync Error');
-                showToast('Sync failed — check URL or connection');
+                showToast('Sync failed — check internet or /exec URL');
             }
         }
 
         async function restoreFromGoogleSheet() {
             const url = document.getElementById('set-apps-script-url').value.trim() || state.appsScriptUrl;
-            if (!url) return showToast('Enter your /exec URL first');
+            if (!url) return showToast('Enter your Google Apps Script /exec URL first');
             setSyncStatus('pending', 'Restoring...');
             try {
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data && data.state) {
-                    state = { ...state, ...data.state, appsScriptUrl: url };
+                const resp = await fetch(url);
+                const data = await resp.json();
+                if (data && data.rawState) {
+                    state = {
+                        ...state,
+                        ...data.rawState,
+                        appsScriptUrl: url,
+                        boundaryGeo: state.boundaryGeo,
+                        boundaryName: state.boundaryName
+                    };
                     saveState(true);
                     renderAll();
+                    renderSettingsLists();
                     setSyncStatus('synced', 'Restored');
-                    closeModal('modal-settings');
-                    showToast('Backup restored from Google Sheet!');
+                    showToast('Restored backup from Google Sheet!');
                 } else {
-                    showToast('No backup found in Sheet yet');
+                    setSyncStatus('error', 'Empty Backup');
+                    showToast('No backup found in _TimberTrack_DB yet');
                 }
             } catch (err) {
-                console.error(err);
+                console.error('Restore failed', err);
                 setSyncStatus('error', 'Restore Error');
-                showToast('Could not read from Sheet — verify permissions');
+                showToast('Restore failed — verify Web App permissions (Anyone)');
             }
+        }
+
+        function escapeXml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
         }
 
         function downloadExcelWorkbook() {
             const p = buildSyncPayload();
-            const esc = v => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const makeSheet = (name, headers, rows) => `
-                <Worksheet ss:Name="${esc(name)}">
-                    <Table>
-                        <Row>${headers.map(h => `<Cell><Data ss:Type="String">${esc(h)}</Data></Cell>`).join('')}</Row>
-                        ${rows.map(r => `<Row>${r.map(c => `<Cell><Data ss:Type="${typeof c === 'number' ? 'Number' : 'String'}">${esc(c)}</Data></Cell>`).join('')}</Row>`).join('')}
-                    </Table>
-                </Worksheet>`;
+            const makeSheet = (name, headers, rows) => {
+                const headerRow = `<Row>${headers.map(h => `<Cell><Data ss:Type="String">${escapeXml(h)}</Data></Cell>`).join('')}</Row>`;
+                const dataRows = rows.map(r => `<Row>${r.map(cell => {
+                    const isNum = typeof cell === 'number' && !isNaN(cell);
+                    return `<Cell><Data ss:Type="${isNum ? 'Number' : 'String'}">${escapeXml(cell)}</Data></Cell>`;
+                }).join('')}</Row>`).join('');
+                return `<Worksheet ss:Name="${escapeXml(name)}"><Table>${headerRow}${dataRows}</Table></Worksheet>`;
+            };
 
             const xml = `<?xml version="1.0"?>
                 <?mso-application progid="Excel.Sheet"?>
                 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
                     ${makeSheet('Woods & Trees', ['Tag', 'Stand', 'Species', 'Purpose', 'Status', 'DBH (in)', 'Height (ft)', 'Est BF', 'Lat', 'Lng', 'Notes'], p.woodsRows)}
                     ${makeSheet('Log Yard', ['Log ID', 'Owner', 'Source Tree', 'Stand', 'Species', 'SED (in)', 'LED (in)', 'Length (ft)', 'Rule', 'Grade', 'Scale BF', 'Status', 'Notes'], p.yardRows)}
-                    ${makeSheet('Sawing Tally', ['Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Grade', 'Stack', 'Stacked Date'], p.sawingRows)}
-                    ${makeSheet('Stock & Stacks', ['Stack', 'Stacked Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Est Value ($)', 'Date Milled'], p.stockRows)}
+                    ${makeSheet('Sawing Tally', ['Mill / Sticker Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Grade', 'Stack'], p.sawingRows)}
+                    ${makeSheet('Stock & Stacks', ['Stack', 'Batch ID', 'Mill / Sticker Date', 'Owner', 'Source Tree', 'Stand', 'Log ID', 'Species', 'Qty', 'Dimensions', 'Board Feet', 'Est Value ($)'], p.stockRows)}
                     ${makeSheet('Mill Maintenance', ['Category', 'Item / Action', 'Status / Hours', 'Blade BF', 'Strikes', 'Date', 'Notes'], p.maintenanceRows)}
                 </Workbook>`;
 
@@ -4083,14 +4208,12 @@
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `${(state.propertyName || 'TimberTrack').replace(/\s+/g, '_')}_Inventory.xls`;
+            a.download = `TimberTrack_${(state.propertyName || 'Cupstone').replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xls`;
+            document.body.appendChild(a);
             a.click();
+            document.body.removeChild(a);
             URL.revokeObjectURL(url);
             showToast('Excel workbook downloaded!');
-        }
-
-        function openSyncHelpModal() {
-            openModal('modal-sync-help');
         }
 
         function openAppsScriptCodeModal() {
@@ -4100,32 +4223,35 @@
 
   writeSheet_(ss, "Woods & Trees", ["Tag", "Stand", "Species", "Purpose", "Status", "DBH (in)", "Height (ft)", "Est BF", "Lat", "Lng", "Notes"], data.woodsRows || []);
   writeSheet_(ss, "Log Yard", ["Log ID", "Owner", "Source Tree", "Stand", "Species", "SED (in)", "LED (in)", "Length (ft)", "Rule", "Grade", "Scale BF", "Status", "Notes"], data.yardRows || []);
-  writeSheet_(ss, "Sawing Tally", ["Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Grade", "Stack", "Stacked Date"], data.sawingRows || []);
-  writeSheet_(ss, "Stock & Stacks", ["Stack", "Stacked Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Est Value ($)", "Date Milled"], data.stockRows || []);
+  writeSheet_(ss, "Sawing Tally", ["Mill / Sticker Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Grade", "Stack"], data.sawingRows || []);
+  writeSheet_(ss, "Stock & Stacks", ["Stack", "Batch ID", "Mill / Sticker Date", "Owner", "Source Tree", "Stand", "Log ID", "Species", "Qty", "Dimensions", "Board Feet", "Est Value ($)"], data.stockRows || []);
   writeSheet_(ss, "Mill Maintenance & Blades", ["Category", "Item / Action", "Status / Hours", "Blade BF", "Strikes", "Date", "Notes"], data.maintenanceRows || []);
 
-  var dbSheet = ss.getSheetByName("_TimberTrack_DB") || ss.insertSheet("_TimberTrack_DB");
-  dbSheet.clear();
-  var rawJson = data.fullStateJson || "{}";
-  var chunkSize = 45000;
-  var chunks = [];
-  for (var i = 0; i < rawJson.length; i += chunkSize) {
-    chunks.push([rawJson.substring(i, i + chunkSize)]);
+  if (data.rawState) {
+    var db = ss.getSheetByName("_TimberTrack_DB") || ss.insertSheet("_TimberTrack_DB");
+    db.hideSheet();
+    db.clear();
+    var jsonStr = JSON.stringify(data.rawState);
+    var chunkSize = 40000;
+    var chunks = [];
+    for (var i = 0; i < jsonStr.length; i += chunkSize) {
+      chunks.push([jsonStr.substring(i, i + chunkSize)]);
+    }
+    if (chunks.length > 0) {
+      db.getRange(1, 1, chunks.length, 1).setValues(chunks);
+    }
   }
-  if (chunks.length > 0) {
-    dbSheet.getRange(1, 1, chunks.length, 1).setValues(chunks);
-  }
-  dbSheet.hideSheet();
 
   if (data.photos && data.photos.length > 0) {
-    var folder = getOrCreatePhotoFolder_(ss);
+    var photoFolder = getOrCreatePhotoFolder_(ss);
     data.photos.forEach(function(p) {
-      var fileName = p.type + "_" + p.id + ".jpg";
-      if (!folder.getFilesByName(fileName).hasNext()) {
-        var base64 = p.dataUrl.split(",")[1];
-        var blob = Utilities.newBlob(Utilities.base64Decode(base64), "image/jpeg", fileName);
-        folder.createFile(blob);
-      }
+      if (!p.dataUrl || !p.filename) return;
+      var existing = photoFolder.getFilesByName(p.filename);
+      if (existing.hasNext()) return;
+      var base64 = p.dataUrl.split(",")[1];
+      if (!base64) return;
+      var blob = Utilities.newBlob(Utilities.base64Decode(base64), "image/jpeg", p.filename);
+      photoFolder.createFile(blob);
     });
   }
 
@@ -4134,23 +4260,26 @@
 
 function doGet() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var dbSheet = ss.getSheetByName("_TimberTrack_DB");
-  var lastRow = dbSheet ? dbSheet.getLastRow() : 0;
-  var raw = "";
-  if (lastRow > 0) {
-    var vals = dbSheet.getRange(1, 1, lastRow, 1).getValues();
-    raw = vals.map(function(r) { return r[0]; }).join("");
+  var db = ss.getSheetByName("_TimberTrack_DB");
+  if (!db) {
+    return ContentService.createTextOutput(JSON.stringify({ rawState: null })).setMimeType(ContentService.MimeType.JSON);
   }
-  return ContentService.createTextOutput(JSON.stringify({ state: raw ? JSON.parse(raw) : null })).setMimeType(ContentService.MimeType.JSON);
+  var lastRow = db.getLastRow();
+  if (lastRow < 1) {
+    return ContentService.createTextOutput(JSON.stringify({ rawState: null })).setMimeType(ContentService.MimeType.JSON);
+  }
+  var values = db.getRange(1, 1, lastRow, 1).getValues();
+  var jsonStr = values.map(function(r) { return r[0] || ""; }).join("");
+  return ContentService.createTextOutput(JSON.stringify({ rawState: JSON.parse(jsonStr) })).setMimeType(ContentService.MimeType.JSON);
 }
 
 function writeSheet_(ss, name, headers, rows) {
   var sheet = ss.getSheetByName(name) || ss.insertSheet(name);
-  sheet.clear();
-  var all = [headers].concat(rows);
-  sheet.getRange(1, 1, all.length, headers.length).setValues(all);
-  sheet.getRange(1, 1, 1, headers.length).setFontWeight("bold");
-  sheet.setFrozenRows(1);
+  sheet.clearContents();
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");
+  if (rows && rows.length > 0) {
+    sheet.getRange(2, 1, rows.length, headers.length).setValues(rows);
+  }
 }
 
 function getOrCreatePhotoFolder_(ss) {
@@ -4167,47 +4296,24 @@ function getOrCreatePhotoFolder_(ss) {
         function copyAppsScriptCode() {
             const ta = document.getElementById('apps-script-textarea');
             ta.select();
-            document.execCommand('copy');
-            showToast('Apps Script code copied!');
+            ta.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('Apps Script code copied!');
+            } catch (e) {
+                showToast('Select all and copy manually');
+            }
         }
 
-        function confirmClearAllData() {
-            openModal('modal-confirm-clear');
-        }
-
-        function executeClearAllData() {
-            state.trees = [];
-            state.logs = [];
-            state.cuts = [];
-            state.manualStock = [];
-            state.moistureLogs = [];
-            state.batchRegistry = {};
-            state.nextBatchNum = 101;
-            state.maintenanceLogs = [];
-            state.engineHours = 0;
-            activeSawingLogId = '';
-            saveState();
-            closeModal('modal-confirm-clear');
-            closeModal('modal-settings');
-            renderAll();
-            showToast('All local test data cleared!');
-        }
-
-        function populateSelect(id, items, selectedVal) {
-            const el = document.getElementById(id);
-            el.innerHTML = items.map(v => `<option value="${v}" ${v === selectedVal ? 'selected' : ''}>${v}</option>`).join('');
-        }
-
-        // ==================== BOOT ====================
-        window.addEventListener('DOMContentLoaded', () => {
+        window.onload = function () {
             loadState();
             if (state.appsScriptUrl) {
-                setSyncStatus('synced', 'Ready');
+                setSyncStatus('synced', 'Sheet Linked');
             }
             renderAll();
             switchView('map');
             startLiveGPS();
-        });
+        };
     </script>
 </body>
 </html>
